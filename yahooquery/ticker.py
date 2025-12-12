@@ -195,7 +195,8 @@ class Ticker(_YahooFinance):
                 One of {} is not a valid value.  Valid values are {}.
             """.format(", ".join(modules), ", ".join(all_modules))
             )
-        return self._quote_summary(modules)
+        data = self._quote_summary(modules)
+        return self._normalize_quote_summary_response(data, "quoteSummary")
 
     @property
     def asset_profile(self):
@@ -208,7 +209,8 @@ class Ticker(_YahooFinance):
         dict
             assetProfile module data
         """
-        return self._quote_summary(["assetProfile"])
+        data = self._quote_summary(["assetProfile"])
+        return self._normalize_quote_summary_response(data, "asset_profile")
 
     @property
     def calendar_events(self):
@@ -222,7 +224,8 @@ class Ticker(_YahooFinance):
         dict
             calendarEvents module data
         """
-        return self._quote_summary(["calendarEvents"])
+        data = self._quote_summary(["calendarEvents"])
+        return self._normalize_quote_summary_response(data, "calendar_events")
 
     @property
     def earnings(self):
@@ -235,7 +238,8 @@ class Ticker(_YahooFinance):
         dict
             earnings module data
         """
-        return self._quote_summary(["earnings"])
+        data = self._quote_summary(["earnings"])
+        return self._normalize_quote_summary_response(data, "earnings")
 
     @property
     def earnings_trend(self):
@@ -249,7 +253,8 @@ class Ticker(_YahooFinance):
         dict
             earningsTrend module data
         """
-        return self._quote_summary(["earningsTrend"])
+        data = self._quote_summary(["earningsTrend"])
+        return self._normalize_quote_summary_response(data, "earnings_trend")
 
     @property
     def esg_scores(self):
@@ -263,7 +268,8 @@ class Ticker(_YahooFinance):
         dict
             esgScores module data
         """
-        return self._quote_summary(["esgScores"])
+        data = self._quote_summary(["esgScores"])
+        return self._normalize_quote_summary_response(data, "esg_scores")
 
     @property
     def financial_data(self):
@@ -276,7 +282,8 @@ class Ticker(_YahooFinance):
         dict
             financialData module data
         """
-        return self._quote_summary(["financialData"])
+        data = self._quote_summary(["financialData"])
+        return self._normalize_quote_summary_response(data, "financial_data")
 
     def news(self, count=25, start=None):
         """News articles related to given symbol(s)
@@ -296,17 +303,66 @@ class Ticker(_YahooFinance):
         -----
         It's recommended to use only one symbol for this property as the data
         returned does not distinguish between what symbol the news stories
-        belong to
+        belong to.
+        
+        The start parameter is no longer supported by the Yahoo Finance API.
 
         Returns
         -------
         dict
         """
-        if start:
-            start = convert_to_timestamp(start)
-        return self._chunk_symbols(
-            "news", params={"count": count, "start": start}, list_result=True
-        )
+        config = CONFIG["news"]
+        results = {}
+        
+        for symbol in self._symbols:
+            # Build query parameters with defaults from config
+            params = {
+                "location": self._country_params.get("region", "US"),
+                "queryRef": "newsAll",
+                "serviceKey": "ncp_fin",
+                "listName": f"{symbol}-news",
+                "lang": self._country_params.get("lang", "en-US"),
+                "region": self._country_params.get("region", "US"),
+            }
+            
+            # Add default query params (crumb, etc.)
+            params.update(self.default_query_params)
+            
+            # POST body
+            payload = {
+                "serviceConfig": {
+                    "count": count or 25,
+                    "s": [symbol]
+                },
+                "session": {
+                    "lang": self._country_params.get("lang", "en-US"),
+                    "region": self._country_params.get("region", "US"),
+                }
+            }
+            
+            # Make POST request using session
+            response = self.session.post(
+                url=config["path"],
+                params=params,
+                json=payload
+            )
+            
+            try:
+                json_data = response.json()
+                # Extract news items from the API response
+                if "data" in json_data and "tickerStream" in json_data["data"]:
+                    stream = json_data["data"]["tickerStream"].get("stream", [])
+                    results[symbol] = [item["content"] for item in stream if "content" in item]
+                else:
+                    results[symbol] = json_data
+            except Exception:
+                try:
+                    results[symbol] = f"Error: {response.status_code} - {response.text[:100]}"
+                except Exception:
+                    results[symbol] = "Error: Unable to retrieve news"
+        
+        return results
+
 
     @property
     def index_trend(self):
@@ -320,7 +376,8 @@ class Ticker(_YahooFinance):
         dict
             indexTrend module data
         """
-        return self._quote_summary(["indexTrend"])
+        data = self._quote_summary(["indexTrend"])
+        return self._normalize_quote_summary_response(data, "index_trend")
 
     @property
     def industry_trend(self):
@@ -333,7 +390,8 @@ class Ticker(_YahooFinance):
         dict
             industryTrend module data
         """
-        return self._quote_summary(["industryTrend"])
+        data = self._quote_summary(["industryTrend"])
+        return self._normalize_quote_summary_response(data, "industry_trend")
 
     @property
     def key_stats(self):
@@ -346,7 +404,8 @@ class Ticker(_YahooFinance):
         dict
             defaultKeyStatistics module data
         """
-        return self._quote_summary(["defaultKeyStatistics"])
+        data = self._quote_summary(["defaultKeyStatistics"])
+        return self._normalize_quote_summary_response(data, "key_stats")
 
     @property
     def major_holders(self):
@@ -360,7 +419,8 @@ class Ticker(_YahooFinance):
         dict
             majorHoldersBreakdown module data
         """
-        return self._quote_summary(["majorHoldersBreakdown"])
+        data = self._quote_summary(["majorHoldersBreakdown"])
+        return self._normalize_quote_summary_response(data, "major_holders")
 
     @property
     def page_views(self):
@@ -373,7 +433,8 @@ class Ticker(_YahooFinance):
         dict
             pageViews module data
         """
-        return self._quote_summary(["pageViews"])
+        data = self._quote_summary(["pageViews"])
+        return self._normalize_quote_summary_response(data, "page_views")
 
     @property
     def price(self):
@@ -387,7 +448,8 @@ class Ticker(_YahooFinance):
         dict
             price module data
         """
-        return self._quote_summary(["price"])
+        data = self._quote_summary(["price"])
+        return self._normalize_quote_summary_response(data, "price")
 
     @property
     def quote_type(self):
@@ -446,7 +508,8 @@ class Ticker(_YahooFinance):
         dict
             netSharePurchaseActivity module data
         """
-        return self._quote_summary(["netSharePurchaseActivity"])
+        data = self._quote_summary(["netSharePurchaseActivity"])
+        return self._normalize_quote_summary_response(data, "share_purchase_activity")
 
     @property
     def summary_detail(self):
@@ -459,7 +522,8 @@ class Ticker(_YahooFinance):
         dict
             summaryDetail module data
         """
-        return self._quote_summary(["summaryDetail"])
+        data = self._quote_summary(["summaryDetail"])
+        return self._normalize_quote_summary_response(data, "summary_detail")
 
     @property
     def summary_profile(self):
@@ -472,7 +536,8 @@ class Ticker(_YahooFinance):
         dict
             summaryProfile module data
         """
-        return self._quote_summary(["summaryProfile"])
+        data = self._quote_summary(["summaryProfile"])
+        return self._normalize_quote_summary_response(data, "summary_profile")
 
     @property
     def technical_insights(self):
@@ -557,7 +622,7 @@ class Ticker(_YahooFinance):
             df = pd.DataFrame.from_records(data[data_type])
             if period_type:
                 df["reportedValue"] = df["reportedValue"].apply(
-                    lambda x: x.get("raw") if isinstance(x, dict) else x
+                    lambda x: self._extract_reported_value(x)
                 )
                 df["dataType"] = data_type
                 df["symbol"] = symbol
@@ -570,6 +635,22 @@ class Ticker(_YahooFinance):
         except KeyError:
             # No data is available for that type
             pass
+
+    def _extract_reported_value(self, reported_value):
+        """Extract the raw value from reportedValue, handling nested structures"""
+        if isinstance(reported_value, dict):
+            raw_value = reported_value.get("raw")
+            if isinstance(raw_value, dict):
+                # Handle nested raw structure (e.g., for MarketCap, EnterpriseValue)
+                raw_value = raw_value.get("parsedValue", raw_value.get("source"))
+                if isinstance(raw_value, str):
+                    try:
+                        return float(raw_value)
+                    except (ValueError, TypeError):
+                        pass
+            return raw_value
+        return reported_value
+
 
     def all_financial_data(self, frequency="a"):
         """
@@ -635,17 +716,94 @@ class Ticker(_YahooFinance):
             trailing=False,
         )
 
-    @property
-    def valuation_measures(self):
+    def valuation_measures(self, frequency="q", trailing=True):
         """Valuation Measures
-        Retrieves valuation measures for most recent four quarters as well
-        as the most recent date
+
+        Retrieves valuation measures for most recent quarters or years
 
         Notes
         -----
         Only quarterly data is available for non-premium subscribers
+
+        Parameters
+        ----------
+        frequency: str, default 'q', optional
+            Specify either annual or quarterly.  Value should be 'a' or 'q'.
+        trailing: bool, default True, optional
+            Specify whether or not you'd like trailing twelve month (TTM)
+            data returned
+
+        Returns
+        -------
+        pandas.DataFrame
         """
-        return self._financials("valuation", "q")
+        return self._financials("valuation", frequency, trailing=trailing)
+
+
+    def current_valuation_measures(self, frequency="q"):
+        """Current Valuation Measures
+
+        Returns a JSON-serializable dict of the most recent Trailing Twelve Months
+        (TTM) valuation metrics for each symbol. If TTM is not available for a
+        symbol, falls back to the most recent date.
+
+        Parameters
+        ----------
+        frequency: str, default 'q'
+            Specify either annual or quarterly.  Value should be 'a' or 'q'.
+
+        Returns
+        -------
+        dict | str
+            JSON-serializable dict keyed by symbol mapping to valuation measure
+            fields for the most recent TTM period. If the underlying API returns
+            an error string or dict, that value is returned directly.
+        """
+        # Retrieve valuation measures with trailing enabled to ensure TTM rows
+        df = self.valuation_measures(frequency, trailing=True)
+        # If _financials returned an error message or nested dict, just return it
+        if isinstance(df, (str, dict)):
+            return df
+        try:
+            # Ensure `periodType` and `asOfDate` exist
+            if "periodType" not in df.columns or "asOfDate" not in df.columns:
+                return {}
+            # Normalize periodType to upper case and filter for TTM rows
+            ttm_df = df[df["periodType"].astype(str).str.upper() == "TTM"]
+
+            # Determine grouping key — for batch calls the index is a MultiIndex
+            # where the first level is the symbol. We want to group by symbol
+            # to select the most recent record per symbol. For single-ticker
+            # calls it will be a single-level index (dates) and grouping by
+            # the index itself is sufficient.
+            def _group_key(dfobj):
+                if isinstance(dfobj.index, pd.MultiIndex):
+                    # groupby with the first level (symbol)
+                    return dfobj.index.get_level_values(0)
+                # fallback to group by the index (single-ticker case)
+                return dfobj.index
+
+            if ttm_df.empty:
+                # Fallback to most recent 'asOfDate' per symbol
+                sorted_df = df.sort_values("asOfDate")
+                latest = sorted_df.groupby(_group_key(sorted_df)).last()
+            else:
+                sorted_ttm = ttm_df.sort_values("asOfDate")
+                latest = sorted_ttm.groupby(_group_key(sorted_ttm)).last()
+
+            # Convert to JSON-serializable dict and format asOfDate
+            out = {}
+            records = latest.to_dict(orient="index")
+            for symbol, rec in records.items():
+                if isinstance(rec.get("asOfDate"), (pd.Timestamp,)):
+                    rec["asOfDate"] = rec["asOfDate"].isoformat()
+                out[symbol] = rec
+            return out
+        except Exception:
+            # If anything unexpected happens, return an empty dict rather than
+            # raising, to keep API behavior consistent with other endpoints.
+            return {}
+
 
     def balance_sheet(self, frequency="a"):
         """Balance Sheet
@@ -1170,12 +1328,26 @@ class Ticker(_YahooFinance):
     def p_technical_events(self):
         return self._get_data("technical_events")
 
-    def p_valuation_measures(self, frequency="q"):
+    def p_valuation_measures(self, frequency="q", trailing=True):
         """Valuation Measures
+
         Retrieves valuation measures for all available dates for given
         symbol(s)
+
+        Parameters
+        ----------
+        frequency: str, default 'q', optional
+            Specify either annual or quarterly.  Value should be 'a' or 'q'.
+        trailing: bool, default True, optional
+            Specify whether or not you'd like trailing twelve month (TTM)
+            data returned
+
+        Returns
+        -------
+        pandas.DataFrame
         """
-        return self._financials("valuation", frequency, premium=True)
+        return self._financials("valuation", frequency, premium=True, trailing=trailing)
+
 
     @property
     def p_value_analyzer(self):
