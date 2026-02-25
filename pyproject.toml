@@ -33,6 +33,13 @@ dev = [
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
+[tool.pytest.ini_options]
+markers = [
+    "unit: fast offline tests with mocked responses",
+    "integration: network-dependent tests (opt-in with YQ_RUN_INTEGRATION=1)",
+    "premium: tests requiring Yahoo premium credentials (opt-in with YQ_RUN_PREMIUM=1)",
+]
+
 [tool.ruff]
 line-length = 88
 target-version = "py39"

@@ -32,7 +32,11 @@ class _YahooFinance:
         self.username = kwargs.pop("username", os.getenv("YF_USERNAME", None))
         self.password = kwargs.pop("password", os.getenv("YF_PASSWORD", None))
         self._setup_url = kwargs.pop("setup_url", os.getenv("YF_SETUP_URL", None))
-        self.session = initialize_session(kwargs.pop("session", None), **kwargs)
+        self.session = initialize_session(
+            kwargs.pop("session", None),
+            url=self._setup_url,
+            **kwargs,
+        )
         if self.username and self.password:
             self.login()
         self.crumb = get_crumb(self.session)
@@ -78,7 +82,7 @@ class _YahooFinance:
         To change the default query parameters, set the country property equal
         to a valid country.
         """
-        params = self._country_params
+        params = self._country_params.copy()
         if self.crumb is not None:
             params["crumb"] = self.crumb
         return params
@@ -179,15 +183,16 @@ class _YahooFinance:
         config = CONFIG[key]
         params = self._construct_params(config, params)
         urls = self._construct_urls(config, params, **kwargs)
-        response_field = config["response_field"]
+        response_field = self._get_response_field(config, key)
+        request_method = (
+            self._async_requests
+            if isinstance(self.session, FuturesSession)
+            else self._sync_requests
+        )
         try:
-            if isinstance(self.session, FuturesSession):
-                data = self._async_requests(response_field, urls, params, **kwargs)
-            else:
-                data = self._sync_requests(response_field, urls, params, **kwargs)
-            return data
-        except ValueError:
-            return {"error": "HTTP 404 Not Found.  Please try again"}
+            return request_method(response_field, urls, params, **kwargs)
+        except Exception as exc:  # pragma: no cover - defensive fallback
+            return self._format_request_exception(exc)
 
     def _construct_params(self, config, params=None):
         params = params or {}
@@ -261,14 +266,33 @@ class _YahooFinance:
         return urls
 
     def _async_requests(self, response_field, urls, params, **kwargs):
+        responses = (
+            future.result()
+            for future in tqdm(
+                as_completed(urls),
+                total=len(urls),
+                disable=kwargs.get("disable", not self.progress),
+            )
+        )
+        return self._process_responses(responses, response_field, params, **kwargs)
+
+    def _sync_requests(self, response_field, urls, params, **kwargs):
+        return self._process_responses(urls, response_field, params, **kwargs)
+
+    @staticmethod
+    def _get_response_field(config, key):
+        # Backward compatible with older keys used in endpoint maps.
+        response_field = config.get("response_field", config.get("responseField"))
+        if not response_field:
+            raise KeyError(
+                f"Invalid config for '{key}'. Missing required response field key."
+            )
+        return response_field
+
+    def _process_responses(self, responses, response_field, params, **kwargs):
         data = {}
-        for future in tqdm(
-            as_completed(urls),
-            total=len(urls),
-            disable=kwargs.get("disable", not self.progress),
-        ):
-            response = future.result()
-            json = self._validate_response(response.json(), response_field)
+        for response in responses:
+            json = self._extract_response_json(response, response_field)
             symbol = self._get_symbol(response, params)
             if symbol is not None:
                 data[symbol] = self._construct_data(json, response_field, **kwargs)
@@ -276,16 +300,41 @@ class _YahooFinance:
                 data = self._construct_data(json, response_field, **kwargs)
         return data
 
-    def _sync_requests(self, response_field, urls, params, **kwargs):
-        data = {}
-        for response in urls:
-            json = self._validate_response(response.json(), response_field)
-            symbol = self._get_symbol(response, params)
-            if symbol is not None:
-                data[symbol] = self._construct_data(json, response_field, **kwargs)
-            else:
-                data = self._construct_data(json, response_field, **kwargs)
-        return data
+    def _extract_response_json(self, response, response_field):
+        http_error = self._get_http_error(response)
+        if http_error:
+            return http_error
+        try:
+            return self._validate_response(response.json(), response_field)
+        except ValueError:
+            status_code = getattr(response, "status_code", None)
+            if status_code:
+                return f"HTTP {status_code} Invalid JSON response"
+            return "Invalid JSON response"
+
+    @staticmethod
+    def _get_http_error(response):
+        raise_for_status = getattr(response, "raise_for_status", None)
+        if not callable(raise_for_status):
+            return None
+        try:
+            raise_for_status()
+        except Exception as exc:
+            status_code = getattr(response, "status_code", None)
+            reason = getattr(response, "reason", "") or ""
+            if status_code:
+                reason_text = f" {reason}".rstrip() if reason else ""
+                return f"HTTP {status_code}{reason_text}".rstrip()
+            message = str(exc).strip()
+            return message if message else "HTTP request failed"
+        return None
+
+    @staticmethod
+    def _format_request_exception(exc):
+        message = str(exc).strip()
+        if message:
+            return {"error": message}
+        return {"error": f"{exc.__class__.__name__}"}
 
     def _validate_response(self, response, response_field):
         try:
