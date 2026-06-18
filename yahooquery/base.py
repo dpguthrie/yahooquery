@@ -154,7 +154,7 @@ class _YahooFinance:
                 else:
                     try:
                         obj[k] = datetime.fromtimestamp(v).strftime("%Y-%m-%d %H:%M:%S")
-                    except (TypeError, OSError):
+                    except (TypeError, OSError, ValueError):
                         obj[k] = v
             elif isinstance(v, dict):
                 if "raw" in v:
