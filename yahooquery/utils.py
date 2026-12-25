@@ -58,10 +58,11 @@ def _get_daily_index(data, index_utc, adj_timezone):
     elif (~bv).all():
         index = index_local.ceil("d", ambiguous=True)
     else:
-        # mix of open times pre and post 14:00.
-        index1 = index_local[bv].floor("d", ambiguous=True)
-        index2 = index_local[~bv].ceil("d", ambiguous=True)
-        index = index1.union(index2)
+        # Assign by position so overlapping dates keep both source rows.
+        rounded = index_local.to_series(index=pd.RangeIndex(len(index_local)))
+        rounded.loc[bv] = index_local[bv].floor("d", ambiguous=True)
+        rounded.loc[~bv] = index_local[~bv].ceil("d", ambiguous=True)
+        index = pd.DatetimeIndex(rounded)
 
     index = pd.Index(index.date)
     if has_live_indice and keep_live_indice:
