@@ -149,8 +149,7 @@ class Ticker(_YahooFinance):
                     )
             except ValueError:
                 df = pd.DataFrame()
-            finally:
-                return df
+            return df
         else:
             return data
 
