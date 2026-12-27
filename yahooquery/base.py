@@ -148,7 +148,7 @@ class _YahooFinance:
                         obj[k] = [item.get("fmt") for item in v]
                     except AttributeError:
                         obj[k] = [
-                            datetime.fromtimestamp(date).strftime("%Y-%m-%d %H:%M:S")
+                            datetime.fromtimestamp(date).strftime("%Y-%m-%d %H:%M:%S")
                             for date in v
                         ]
                 else:
