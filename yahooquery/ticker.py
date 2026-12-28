@@ -1231,15 +1231,16 @@ class Ticker(_YahooFinance):
         Parameters
         ----------
         period: str, default ytd, optional
-            Length of time
+            Length of time. Ignored if start or end is specified.
         interval: str, default 1d, optional
             Time between data points
         start: str or datetime.datetime, default None, optional
             Specify a starting point to pull data from.  Can be expressed as a
             string with the format YYYY-MM-DD or as a datetime object
-        end: str of datetime.datetime, default None, optional
-            Specify a ending point to pull data from.  Can be expressed as a
-            string with the format YYYY-MM-DD or as a datetime object.
+        end: str or datetime.datetime, default None, optional
+            Specify an ending point to pull data from. Can be expressed as a
+            string with the format YYYY-MM-DD or as a datetime object. If no
+            start is given, use the same starting point as period="max".
         adj_timezone: bool, default True, optional
             Specify whether or not to apply the GMT offset to the timestamp
             received from the API.  If True, the datetimeindex will be adjusted
@@ -1267,7 +1268,12 @@ class Ticker(_YahooFinance):
         """
         config = CONFIG["chart"]
         intervals = config["query"]["interval"]["options"]
-        if start or period is None or period.lower() == "max":
+        if (
+            start is not None
+            or end is not None
+            or period is None
+            or period.lower() == "max"
+        ):
             start = convert_to_timestamp(start)
             end = convert_to_timestamp(end, start=False)
             params = {"period1": start, "period2": end}
@@ -1278,7 +1284,7 @@ class Ticker(_YahooFinance):
                 "Interval values must be one of {}".format(", ".join(intervals))
             )
         params["interval"] = interval.lower()
-        if params["interval"] == "1m" and period == "1mo":
+        if params["interval"] == "1m" and params.get("range") == "1mo":
             df = self._history_1m(adj_timezone, adj_ohlc)
         else:
             data = self._get_data("chart", params)
