@@ -2,12 +2,12 @@
 
 In a fresh environment, run `python -m pip install 'yahooquery[pandas]==3.1.0'` for the example below. Keep your 2.x environment until you have compared the results you rely on.
 
-Version 3 replaces the stateful Ticker, Screener and Research classes with a reusable Client. Pass symbols directly to each method. Fetching is explicit. No data property makes a network request.
+Version 3 replaces the stateful Ticker, Screener and Research classes with a reusable `yq.Client`. Pass symbols directly to each method. Fetching is explicit. No data property makes a network request.
 
 ```python
-from yahooquery import Client
+import yahooquery as yq
 
-with Client() as client:
+with yq.Client() as client:
     history = client.history(["AAPL", "MSFT"], period="1y")
     profiles = client.summary("AAPL", modules=["price", "assetProfile"])
 
@@ -19,7 +19,7 @@ Use `to_polars()` with the Polars extra or `to_records()` with the base package.
 
 ## Common replacements
 
-| 2.x | 3.0 expression with a Client named c and symbols s |
+| 2.x | 3.0 expression with a `yq.Client` named `c` and symbols `s` |
 | --- | --- |
 | `Ticker(s).quotes` | `c.quotes(s).data` |
 | `Ticker(s, validate=True)` | `c.validate(s).data` for explicit validity checks |
@@ -39,7 +39,7 @@ Use `to_polars()` with the Polars extra or `to_records()` with the base package.
 | `.corporate_guidance` | `c.corporate_events(s, guidance_only=True)` |
 | `.technical_insights`, `.recommendations` | `c.insights(s)`, `c.recommendations(s)` |
 | `Screener().get_screeners(ids, count=50)` | `c.screeners(ids, limit=50)` |
-| `Screener().available_screeners` | `list(yahooquery.constants.SCREENERS)` after importing `yahooquery.constants` |
+| `Screener().available_screeners` | `list(yq.constants.SCREENERS)` |
 | `Research().reports()`, `.trades()` | `c.reports(premium=True)`, `c.trade_ideas(premium=True)` with an authorized session |
 | `search(query, first_quote=True)` | `c.search(query, quotes_count=1).data["quotes"]` returns up to one match |
 | `get_currencies()`, `get_exchanges()` | `c.currencies()`, `c.exchanges()` |
@@ -49,15 +49,15 @@ For public research listings use `c.reports()` or `c.trade_ideas()`. Subscriber 
 
 ## Behavior changes to check
 
-- History returns a `HistoryResult` for one symbol or many. Call `to_pandas()` or `to_polars()` explicitly. Both use ordinary symbol and date columns. Select actions with `c.history(s, events=["dividends", "splits"])` or use `events=None` for prices only.
+- History returns a `yq.HistoryResult` for one symbol or many. Call `to_pandas()` or `to_polars()` explicitly. Both use ordinary symbol and date columns. Select actions with `c.history(s, events=["dividends", "splits"])` or use `events=None` for prices only.
 - Formatting applies only to `summary`. It preserves the nested display fields and never selects the output type. Shortcuts such as `c.price(s)` return values ready for calculations.
 - Symbol results use uppercase keys. Check `result.errors` before using partial data. Failed calls no longer put error messages in data rows.
-- The 2.x `asynchronous=True` option used threads with eight workers by default. In 3.0 set `Client(workers=8)` for that limit. The new default is four. Both versions block the calling thread. For native async I/O, use [AsyncClient](async.md) with `async with` and `await client.history(s)`. Relative dates resolve at request time. History keeps the original UTC timestamp and its exchange-local calendar date. The old 2 p.m. date adjustment and São Paulo exception have been removed. Use [`with_trade_dates()`](../dates.md#intraday-trade-dates) for overnight intraday sessions.
-- The default retry budget is two additional attempts for transient failures. To keep immediate failures, use `Client(retries=0)`. See [Failures and retries](../errors.md#retry-behavior) for cooldowns and authentication.
+- The 2.x `asynchronous=True` option used threads with eight workers by default. In 3.0 set `yq.Client(workers=8)` for that limit. The new default is four. Both versions block the calling thread. For native async I/O, use [`yq.AsyncClient`](async.md) with `async with` and `await client.history(s)`. Relative dates resolve at request time. History keeps the original UTC timestamp and its exchange-local calendar date. The old 2 p.m. date adjustment and São Paulo exception have been removed. Use [`with_trade_dates()`](../dates.md#intraday-trade-dates) for overnight intraday sessions.
+- The default retry budget is two additional attempts for transient failures. To keep immediate failures, use `yq.Client(retries=0)`. See [Failures and retries](../errors.md#retry-behavior) for cooldowns and authentication.
 - A conflict between your symbol and Yahoo's instrument metadata appears in `result.errors`. Request the canonical listing if Yahoo has renamed a ticker. Child symbols in holdings remain available as `sourceSymbol`.
 - Financial data uses one row per observation. This preserves duplicate dates and missing currencies without an implicit aggregation. Trailing observations require explicit selection. For metric columns use `result.to_pandas(layout="wide")` or `result.to_polars(layout="wide")`. The value type separates reported and restated figures.
 - Named statement shortcuts reject metrics from a different statement. Use `c.financials(s, metrics=types)` to select across statements.
-- Select fields by the current names in `yahooquery.fields.FINANCIAL_FIELDS`. Five input aliases resolve to the following fields. Output always uses the current name.
+- Select fields by the current names in `yq.fields.FINANCIAL_FIELDS`. Five input aliases resolve to the following fields. Output always uses the current name.
 
     | Input alias | Current field |
     | --- | --- |

@@ -1,15 +1,16 @@
 # Fetch data with asyncio
 
-Use `AsyncClient` when your program already runs an event loop. To fetch history for several symbols, pass them to one call. Use `asyncio.gather` to overlap independent calls, such as prices and income statements.
+Use `yq.AsyncClient` when your program already runs an event loop. To fetch history for several symbols, pass them to one call. Use `asyncio.gather` to overlap independent calls, such as prices and income statements.
 
 ```python
 import asyncio
-from yahooquery import AsyncClient
+
+import yahooquery as yq
 
 
 async def main():
     symbols = ["AAPL", "MSFT", "AMZN", "GOOG", "JPM"]
-    async with AsyncClient() as client:
+    async with yq.AsyncClient() as client:
         bars = await client.history(symbols, period="1mo")
         prices, income = await asyncio.gather(
             client.price(symbols),
@@ -35,7 +36,7 @@ Await the fetch before converting. For example, `df = (await client.history(symb
 
 ## Reuse a client in FastAPI
 
-Create one `AsyncClient` for the [FastAPI lifespan](https://fastapi.tiangolo.com/advanced/events/). Each request borrows the client from [lifespan state](https://www.starlette.io/lifespan/). On shutdown, leaving `async with` closes the client. Keep it open between requests.
+Create one `yq.AsyncClient` for the [FastAPI lifespan](https://fastapi.tiangolo.com/advanced/events/). Each request borrows the client from [lifespan state](https://www.starlette.io/lifespan/). On shutdown, leaving `async with` closes the client. Keep it open between requests.
 
 This example uses Python 3.12. Install the dependencies in a virtual environment.
 
@@ -49,13 +50,13 @@ Save this as `app.py`.
 from contextlib import asynccontextmanager
 from typing import Annotated
 
+import yahooquery as yq
 from fastapi import FastAPI, HTTPException, Path, Request
-from yahooquery import AsyncClient, YahooError
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    async with AsyncClient() as client:
+    async with yq.AsyncClient() as client:
         yield {"finance": client}
 
 
@@ -67,11 +68,11 @@ async def history(
     request: Request,
     symbol: Annotated[str, Path(pattern=r"^[A-Za-z0-9^][A-Za-z0-9.^=-]{0,31}$")],
 ):
-    client: AsyncClient = request.state.finance
+    client: yq.AsyncClient = request.state.finance
     try:
         bars = await client.history(symbol, period="5d")
         return bars.to_records()
-    except YahooError as exc:
+    except yq.YahooError as exc:
         raise HTTPException(status_code=502, detail="Price history unavailable") from exc
 ```
 

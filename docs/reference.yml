@@ -56,7 +56,7 @@ arguments:
   drilldown: Request the detailed value analysis instead of the portal view.
   section: Select a nested object or list by dotted path. Missing or null sections contribute no rows.
   layout: Keep long rows or pivot financial metrics into columns. Wide requires a financial result without a section.
-  allow_partial: Include successful keys when others failed. The default raises YahooError if errors exist.
+  allow_partial: Include successful keys when others failed. The default raises `yq.YahooError` if errors exist.
   calendar: Session calendar shared by all symbols in this intraday result.
   trade_calendar: Optional calendar for rolling a session label forward to an eligible trade date.
 
@@ -96,7 +96,7 @@ groups:
       - Each symbol maps to a list of contracts. Rows include optionType (calls or puts), expiration, strike and contractSymbol when supplied. Dates are UTC datetimes.
     close:
       - Release client-owned connections and finish synchronous worker shutdown.
-      - Returns None. Repeated close calls are safe. Later requests on this client raise SessionError. Injected sessions remain open.
+      - Returns None. Repeated close calls are safe. Later requests on this client raise `yq.SessionError`. Injected sessions remain open.
   Statements and events:
     financials:
       - Fetch one statement, all statements or a custom set of financial metrics.
@@ -185,6 +185,6 @@ groups:
     to_records: [Convert a completed result to Python rows., A list of dictionaries. No DataFrame library is required.]
     to_pandas: [Build a pandas DataFrame locally., 'A pandas DataFrame with ordinary columns. Install `yahooquery[pandas]`.']
     to_polars: [Build a Polars DataFrame locally., 'A Polars DataFrame with ordinary columns. Install `yahooquery[polars]`.']
-    actions: [List individual events from a history result., 'A keyed Result with event, barDate when matched, barTimestamp from the event key, timestamp from the source date when supplied and the original fields. Both timestamps are UTC. Preserves errors.']
-    prices: [Compare one price field across symbols., 'A Result with one column per successful ticker. Rows use exchange-local date for daily or longer bars and UTC timestamp for intraday bars. Gaps are null. Duplicate cells raise ValueError. Preserves errors.']
-    with_trade_dates: [Label intraday bars by trading session., 'A new Result preserves errors and original timestamps. It adds tradeDate or None outside sessions. Requires `yahooquery[calendars]`. See [trading sessions](../dates.md).']
+    actions: [List individual events from a history result., 'A keyed `yq.Result` with event, barDate when matched, barTimestamp from the event key, timestamp from the source date when supplied and the original fields. Both timestamps are UTC. Preserves errors.']
+    prices: [Compare one price field across symbols., 'A `yq.Result` with one column per successful ticker. Rows use exchange-local date for daily or longer bars and UTC timestamp for intraday bars. Gaps are null. Duplicate cells raise ValueError. Preserves errors.']
+    with_trade_dates: [Label intraday bars by trading session., 'A new `yq.Result` preserves errors and original timestamps. It adds tradeDate or None outside sessions. Requires `yahooquery[calendars]`. See [trading sessions](../dates.md).']

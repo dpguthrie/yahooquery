@@ -2,7 +2,7 @@
 
 We timed daily price history for 2025, including conversion to a pandas DataFrame. The five-symbol request covered AAPL, MSFT, NVDA, AMZN and GOOG. A single-symbol request used AAPL. Times are medians in milliseconds from three runs with real Yahoo requests.
 
-| Symbols | Call | 2.4.1 threaded | 3.0 Client | 3.0 AsyncClient |
+| Symbols | Call | 2.4.1 threaded | 3.0 `yq.Client` | 3.0 `yq.AsyncClient` |
 | --- | --- | ---: | ---: | ---: |
 | 1 | First | 677.2 | 172.2 | 181.9 |
 | 1 | Repeat | 20.5 | 22.3 | 23.2 |
@@ -16,7 +16,7 @@ In this sample 3.0 saved the most time on the first request. The 2.x client prep
 The sorted symbol, date and close values matched across clients and calls for all 250 rows per symbol, including all 1,250 rows in the portfolio. This check covers those three fields only.
 
 - 2.4.1 returned a pandas DataFrame indexed by symbol and date. The sample had dividends and no splits column.
-- Both 3.0 clients returned a `HistoryResult` with `data` and `errors`. After `to_pandas()`, symbol and date were columns alongside the UTC timestamp and exchange time zone. Both selected event columns were present, including the empty splits column.
+- Both 3.0 clients returned a `yq.HistoryResult` with `data` and `errors`. After `to_pandas()`, symbol and date were columns alongside the UTC timestamp and exchange time zone. Both selected event columns were present, including the empty splits column.
 
 ## How to interpret the timings
 

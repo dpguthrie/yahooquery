@@ -4,22 +4,22 @@
 | --- | --- |
 | Some symbols or screens failed | Inspect `result.errors` by key. Successful values remain in `result.data`. |
 | A symbol returned an empty list | The request succeeded. Try a wider date range or check `validate()`. |
-| Search or a public listing failed | Catch `YahooError` around the call. These requests have no symbol key. |
-| Authentication failed or the rate limit persisted | Catch `SessionError` for the whole operation. Check consent or wait before trying again. |
-| A response is malformed or identifies the wrong instrument | Inspect `ResponseError`. For renamed tickers, check Yahoo's canonical symbol. |
+| Search or a public listing failed | Catch `yq.YahooError` around the call. These requests have no symbol key. |
+| Authentication failed or the rate limit persisted | Catch `yq.SessionError` for the whole operation. Check consent or wait before trying again. |
+| A response is malformed or identifies the wrong instrument | Inspect `yq.ResponseError`. For renamed tickers, check Yahoo's canonical symbol. |
 | Arguments or extras are wrong | Fix a `ValueError` before retrying. For `ImportError`, install the [requested extra](guide/frames.md). |
 
 ## Keep successful rows
 
 ```python
-from yahooquery import Client, SessionError, YahooError
+import yahooquery as yq
 
-with Client(workers=5, retries=1) as client:
+with yq.Client(workers=5, retries=1) as client:
     try:
         result = client.history(["AAPL", "MSFT"], period="1mo")
-    except SessionError as exc:
+    except yq.SessionError as exc:
         print("Client-wide failure", exc.status)
-    except YahooError as exc:
+    except yq.YahooError as exc:
         print("Request failed", exc.status)
     else:
         for symbol, error in result.errors.items():
@@ -27,7 +27,7 @@ with Client(workers=5, retries=1) as client:
         rows = result.to_records(allow_partial=True)
 ```
 
-`SessionError` and `ResponseError` inherit from `YahooError`. For HTTP failures, inspect `status` and Yahoo’s `code` when available.
+`yq.SessionError` and `yq.ResponseError` inherit from `yq.YahooError`. For HTTP failures, inspect `status` and Yahoo’s `code` when available.
 
 ## Retry behavior
 

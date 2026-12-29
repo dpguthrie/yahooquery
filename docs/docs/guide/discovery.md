@@ -1,9 +1,9 @@
 # Screen symbols and search public listings
 
 ```python
-from yahooquery import Client
+import yahooquery as yq
 
-with Client() as client:
+with yq.Client() as client:
     leaders = client.screeners(["most_actives", "day_gainers"], limit=10)
     reports = client.reports(report_type="Analyst Report", limit=10)
     ideas = client.trade_ideas(term="Long term", limit=10)
@@ -13,20 +13,20 @@ print(leaders.to_records()[:2])
 print(matches[:2])
 ```
 
-- `screeners(screens, limit=25, offset=0)` accepts names or UUIDs. The limit applies to each screen. Tables include screen, rank and symbol. See the [screen catalog](../api/screens.md) or `yahooquery.constants.SCREENERS` for known names. Unlisted names are passed through to Yahoo. If Yahoo marks a screen as premium and omits quotes, the screen appears in `result.errors`.
+- `screeners(screens, limit=25, offset=0)` accepts names or UUIDs. The limit applies to each screen. Tables include screen, rank and symbol. See the [screen catalog](../api/screens.md) or `yq.constants.SCREENERS` for known names. Unlisted names are passed through to Yahoo. If Yahoo marks a screen as premium and omits quotes, the screen appears in `result.errors`.
 - `reports()` accepts report_type, sector and investment_rating. `trade_ideas()` accepts term, sector and trend. Multiple choices within a field use OR. Different fields use AND. Both take start, end, limit and offset. Public results are listings and may lack subscriber fields. Yahoo controls which filters are available.
 - `calendar(kind, start=..., end=..., symbols=None, country_code=None, limit=100, offset=0)` requests earnings, splits, ipo or economic events. Visualization date filters use whole days.
 - `search(query, quotes_count=10, news_count=10, fuzzy=False, research=False)` returns a mapping. Select quotes, news or researchReports for a table.
-- `currencies()`, `exchanges()`, `market_summary(market=None)` and `trending()` return lists. Country defaults are in `yahooquery.constants.COUNTRIES`.
+- `currencies()`, `exchanges()`, `market_summary(market=None)` and `trending()` return lists. Country defaults are in `yq.constants.COUNTRIES`.
 
 ## Find instruments and compare sectors
 
 Use `lookup()` for instrument matches and `search()` for mixed results such as news and quotes. Find the sector and industry keys on a company profile. These keys identify groups, so a company symbol remains a separate column.
 
 ```python
-from yahooquery import Client
+import yahooquery as yq
 
-with Client() as client:
+with yq.Client() as client:
     matches = client.lookup("Apple", asset_type="equity", limit=5)
     profile = client.asset_profile("AAPL").data["AAPL"]
     sectors = client.sectors(profile["sectorKey"])
@@ -44,9 +44,9 @@ The rankings cover selected companies. They do not enumerate all constituents. L
 ## Find global economic releases
 
 ```python
-from yahooquery import Client
+import yahooquery as yq
 
-with Client() as client:
+with yq.Client() as client:
     releases = client.calendar("economic", start="2026-12-01", end="2026-12-05")
 print(releases.to_records()[:3])
 ```
@@ -62,14 +62,14 @@ Subscriber responses have not been verified with an entitled account. These rout
 ## Build a custom screen
 
 ```python
-from yahooquery import Client
+import yahooquery as yq
 
 criteria = (
     "all",
     ("any", ("region", "eq", "us"), ("region", "eq", "ca")),
     ("intradayprice", "between", 10, 50),
 )
-with Client() as client:
+with yq.Client() as client:
     matches = client.screen(criteria, asset_type="etf", sort_by="intradayprice",
                             descending=False, limit=10, offset=0)
     status = client.market_status(market="GB")
@@ -84,10 +84,10 @@ Use market status for a current snapshot. The region changes which hours Yahoo r
 ## Narrow a search or calendar
 
 ```python
-from yahooquery import AsyncClient
+import yahooquery as yq
 
 async def inspect_listings():
-    async with AsyncClient() as client:
+    async with yq.AsyncClient() as client:
         listings = await client.resolve_isin(["US0378331005", "GB0005405286"])
         reports = await client.search("AAPL", research=True)
         earnings = await client.calendar("earnings", symbols=["AAPL", "MSFT"],
@@ -102,9 +102,9 @@ Verify the exchange and currency even for a single candidate. A depositary recei
 ## Compare earnings estimates and shares
 
 ```python
-from yahooquery import Client
+import yahooquery as yq
 
-with Client() as client:
+with yq.Client() as client:
     estimates = client.earnings_trend("MSFT", basis="gaap").to_records()
     actuals = client.earning_history("MSFT", basis="gaap").to_records()
     shares = client.shares_outstanding("AAPL", start="2025-01-01", end="2026-01-01")

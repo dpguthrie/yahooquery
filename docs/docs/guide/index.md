@@ -3,10 +3,10 @@
 Create a client once and pass symbols to each method. By default, a client owns its session and reuses connections. Creating it makes no network requests. The context manager closes it after the last request.
 
 ```python
-from yahooquery import Client
+import yahooquery as yq
 
 symbols = ["AAPL", "MSFT", "NVDA", "AMZN", "GOOG"]
-with Client(workers=5) as client:
+with yq.Client(workers=5) as client:
     bars = client.history(symbols, period="1mo")
     quotes = client.quotes(symbols)
     apple = client.price("AAPL")
@@ -26,6 +26,6 @@ Use `client.validate(symbols)` when you need to distinguish an invalid symbol fr
 
 `quotes()` and `validate()` can send multiple symbols in a single request. History fetches each symbol separately. With five workers, all five history requests can start together. The default is four, so a fifth request waits for any worker to finish. Set `workers=1` to run sequentially. More concurrency can trigger Yahoo rate limits.
 
-The synchronous client reuses worker threads across calls and blocks the caller until results are ready. For asyncio applications, [use AsyncClient](async.md).
+The synchronous client reuses worker threads across calls and blocks the caller until results are ready. For asyncio applications, [use `yq.AsyncClient`](async.md).
 
 See [client configuration](configuration.md) for timeouts, retries, locales and session ownership.

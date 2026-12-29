@@ -155,7 +155,9 @@ def method_page(owner, name, description, data, subscriber):
     method = getattr(owner, name)
     sig = inspect.signature(method)
     sig = sig.replace(parameters=list(sig.parameters.values())[1:])
-    yield f"# {owner.__name__}.{name}"
+    if str(sig.return_annotation).partition("[")[0] in {"Result", "HistoryResult"}:
+        sig = sig.replace(return_annotation=f"yq.{sig.return_annotation}")
+    yield f"# yq.{owner.__name__}.{name}"
     yield description
     if subscriber:
         yield (
@@ -163,7 +165,7 @@ def method_page(owner, name, description, data, subscriber):
             "The response shape has not been verified with an entitled account."
         )
     if owner is Client:
-        yield f"The same arguments apply to `AsyncClient.{name}`. Await the async call."
+        yield f"Await `yq.AsyncClient.{name}` with the same arguments."
     yield f"```text\n{name}{sig}\n```"
     yield "## Arguments"
     yield argument_table(name, sig)
@@ -181,16 +183,16 @@ def method_page(owner, name, description, data, subscriber):
         yield "Pass an open [client](../guide/configuration.md) to either function."
         extra = ", listing" if name in {"report", "trade_idea"} else ""
         yield (
-            "```python\nfrom yahooquery import Client, AsyncClient\n\n"
-            f"def run(client: Client{extra}):\n    return client.{call}\n\n"
-            f"async def run_async(client: AsyncClient{extra}):\n"
+            "```python\nimport yahooquery as yq\n\n"
+            f"def run(client: yq.Client{extra}):\n    return client.{call}\n\n"
+            f"async def run_async(client: yq.AsyncClient{extra}):\n"
             f"    return await client.{call}\n```"
         )
     else:
         fetch = 'client.history("AAPL", period="5d", interval="15m")'
-        yield ("Conversion runs locally. With AsyncClient, await the fetch first.")
+        yield "Conversion runs locally. With `yq.AsyncClient`, await the fetch first."
         yield (
-            f"```python\nfrom yahooquery import Client\n\nwith Client() as client:\n"
+            "```python\nimport yahooquery as yq\n\nwith yq.Client() as client:\n"
             f"    bars = {fetch}\n\noutput = bars.{call}\n```"
         )
     yield "## Return value"
@@ -213,7 +215,7 @@ def method_page(owner, name, description, data, subscriber):
         else:
             yield (
                 "Read `result.data` for the whole response. "
-                "Request failures raise [YahooError](../errors.md)."
+                "Request failures raise [`yq.YahooError`](../errors.md)."
             )
 
 
@@ -257,12 +259,17 @@ def on_files(files, config):
 
     index = [
         f"# yahooquery {VERSION} API reference",
-        "Use an instance of [Client or AsyncClient](guide/configuration.md). "
+        "Start with `import yahooquery as yq`. "
+        "Use [`yq.Client` or `yq.AsyncClient`](guide/configuration.md). "
         "Both accept the same method arguments. Await async methods including close. "
-        "Result methods are synchronous.",
+        "Methods on `yq.Result` are synchronous.",
         "## Clients",
-        *(f"`{cls.__name__}{inspect.signature(cls)}`" for cls in (Client, AsyncClient)),
-        "Use a curl_cffi Session for Client and AsyncSession for AsyncClient.",
+        *(
+            f"`yq.{cls.__name__}{inspect.signature(cls)}`"
+            for cls in (Client, AsyncClient)
+        ),
+        "For curl_cffi, pass `Session` to `yq.Client` "
+        "or `AsyncSession` to `yq.AsyncClient`.",
         argument_table("Client", inspect.signature(Client)),
         "## Inputs",
         "Arguments after `*` are keyword-only. "
@@ -272,11 +279,11 @@ def on_files(files, config):
         "Filter labels within one field use OR. "
         "Different fields use AND.",
         "## Results",
-        "Symbol requests return `Result` with `data` and `errors` keyed by symbol. "
+        "Symbol requests return `yq.Result` with `data` and `errors` keyed by symbol. "
         "Saved screens use the requested screen key. Custom screens, calendars, "
         "search and market listings return "
         "one payload in `data`. See [errors and retries](errors.md). "
-        "`HistoryResult` adds `interval`, per-window `metadata`, "
+        "`yq.HistoryResult` adds `interval`, per-window `metadata`, "
         "[prices](api/prices.md), [actions](api/actions.md) and "
         "[with_trade_dates](api/with_trade_dates.md). "
         "All results support [local conversion](guide/frames.md).",
@@ -344,8 +351,9 @@ def on_nav(nav, config, files):
     if not config.extra.get("archive"):
         index.extend(
             [
-                "Choose Client for synchronous calls or await AsyncClient methods. "
-                "Check result.errors before conversion. Ticker belongs to 2.x.",
+                "Start with `import yahooquery as yq`. "
+                "Use `yq.Client` for sync calls or await `yq.AsyncClient` methods. "
+                "Check `result.errors` before conversion. `Ticker` belongs to 2.x.",
                 "",
             ]
         )

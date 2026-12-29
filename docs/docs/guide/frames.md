@@ -5,9 +5,9 @@ Choose the engine you need. Run `python -m pip install 'yahooquery[pandas]'`, `p
 ## Get a table directly
 
 ```python
-from yahooquery import Client
+import yahooquery as yq
 
-with Client() as client:
+with yq.Client() as client:
     df = client.history(["AAPL", "MSFT"]).to_polars()
 
 print(df.select("symbol", "date", "close").head())
@@ -17,12 +17,12 @@ For pandas, use `to_pandas()` and select columns with `df[["symbol", "date", "cl
 
 ## Convert one response several ways
 
-The following example uses both extras. Conversion works after the session closes and sends no requests. By default it raises `YahooError` if any symbol failed. Inspect failures before choosing `allow_partial=True`.
+The following example uses both extras. Conversion works after the session closes and sends no requests. By default it raises `yq.YahooError` if any symbol failed. Inspect failures before choosing `allow_partial=True`.
 
 ```python
-from yahooquery import Client
+import yahooquery as yq
 
-with Client() as client:
+with yq.Client() as client:
     bars = client.history(["AAPL", "MSFT"], period="1mo")
 
 for symbol, error in bars.errors.items():
@@ -39,9 +39,9 @@ assert len(records) == len(pandas_frame) == polars_frame.height
 Pass a dotted path to select one object or repeated list under each symbol. Missing or null sections produce no rows. Unselected nested values remain objects.
 
 ```python
-from yahooquery import Client
+import yahooquery as yq
 
-with Client() as client:
+with yq.Client() as client:
     companies = client.summary(["AAPL", "MSFT"], ["price", "assetProfile"])
 
 officers = companies.to_pandas("assetProfile.companyOfficers")
