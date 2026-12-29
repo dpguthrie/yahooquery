@@ -1,5 +1,12 @@
 # Release Notes
 
+3.4.0
+-----
+
+- Explore financial metrics, screeners, summary modules and core quote fields offline.
+- Search for financial metric names by keyword, alias or Yahoo ID in Python and MCP.
+- Reduce work when converting chart data into daily bars and matching corporate actions.
+
 3.3.0
 -----
 

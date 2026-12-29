@@ -10,6 +10,7 @@ from statistics import median
 from types import SimpleNamespace
 
 import yahooquery as yq
+from yahooquery.history import chart_rows
 
 DAYS = 252
 WORKERS = 8
@@ -65,7 +66,24 @@ async def fetch(symbols):
         return await client.history(symbols, period="1y")
 
 
+def parse_charts(count):
+    chart = json.loads(PAYLOAD)["chart"]["result"][0]
+    dividend = 1.25
+    chart["events"] = {"dividends": {"1704205800": {"amount": dividend}}}
+    start = time.perf_counter()
+    for _ in range(count):
+        rows = chart_rows(chart, interval="1d", adjust=False)
+        assert len(rows) == DAYS and rows[0]["dividends"] == dividend
+    return time.perf_counter() - start
+
+
 def measure(count, mode):
+    elapsed = parse_charts(count) if mode == "parse" else measure_client(count, mode)
+    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    return elapsed * 1000, peak / (1024**2 if sys.platform == "darwin" else 1024)
+
+
+def measure_client(count, mode):
     symbols = [f"S{i}" for i in range(count)]
     start = time.perf_counter()
     if mode == "async":
@@ -87,14 +105,13 @@ def measure(count, mode):
             len(frame) == count * DAYS
             and frame["symbol"][len(frame) - 1] == symbols[-1]
         )
-    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-    return elapsed * 1000, peak / (1024**2 if sys.platform == "darwin" else 1024)
+    return elapsed
 
 
 def benchmark():
     print("symbols,mode,median_ms,peak_rss_mib")
     for count in (1, 10, 100, 500):
-        for mode in ("sync", "async", "pandas", "polars"):
+        for mode in ("sync", "async", "parse", "pandas", "polars"):
             samples = [
                 json.loads(
                     subprocess.check_output(

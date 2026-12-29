@@ -13,11 +13,35 @@ print(leaders.to_records()[:2])
 print(matches[:2])
 ```
 
-- `screeners(screens, limit=25, offset=0)` accepts names or UUIDs. The limit applies to each screen. Tables include screen, rank and symbol. See the [screen catalog](../api/screens.md) or `yq.constants.SCREENERS` for known names. Unlisted names are passed through to Yahoo. If Yahoo marks a screen as premium and omits quotes, the screen appears in `result.errors`.
+- `screeners(screens, limit=25, offset=0)` accepts names or UUIDs. The limit applies to each screen. Tables include screen, rank and symbol. See the [screen catalog](../api/screens.md) or `yq.predefined_screeners()` for known names. Unlisted names are passed through to Yahoo. If Yahoo marks a screen as premium and omits quotes, the screen appears in `result.errors`.
 - `reports()` accepts report_type, sector and investment_rating. `trade_ideas()` accepts term, sector and trend. Multiple choices within a field use OR. Different fields use AND. Both take start, end, limit and offset. Public results are listings and may lack subscriber fields. Yahoo controls which filters are available.
 - `calendar(kind, start=..., end=..., symbols=None, country_code=None, limit=100, offset=0)` requests earnings, splits, ipo or economic events. Visualization date filters use whole days.
 - `search(query, quotes_count=10, news_count=10, fuzzy=False, research=False)` returns a mapping. Select quotes, news or researchReports for a table.
 - `currencies()`, `exchanges()`, `market_summary(market=None)` and `trending()` return lists. Country defaults are in `yq.constants.COUNTRIES`.
+
+## Explore names offline
+
+You can inspect the installed package without creating a client or sending any requests. Use the same names with `Client` and `AsyncClient`.
+
+```python
+import yahooquery as yq
+
+print(yq.financial_metrics("income_statement", query="total revenue"))
+print(yq.screener_fields()["intradayprice"])
+print([name for name in yq.predefined_screeners() if "etf" in name])
+print(yq.summary_modules())
+print(yq.quote_fields())
+```
+
+| Function | Return value | How to use it |
+| --- | --- | --- |
+| `yq.financial_metrics(statement="all", *, query="")` | Dictionary of canonical names to Yahoo IDs | Pass the names to `metrics`. Choose `all`, `income_statement`, `balance_sheet`, `cash_flow` or `valuation`. |
+| `yq.predefined_screeners()` | Dictionary of screen names to titles | Pass names to `screeners()`. |
+| `yq.screener_fields()` | Dictionary of fields to tuples of operators | Build [custom predicates](#build-a-custom-screen) for `screen()`. |
+| `yq.summary_modules()` | Tuple of known module names | Pass one or more to `summary()`. |
+| `yq.quote_fields()` | Tuple of core field names | Check individual `quotes()` rows for available fields. Yahoo may omit fields or add others. |
+
+Metric search ignores case and whitespace. It matches substrings of names, aliases and Yahoo IDs. An empty query lists every metric in the chosen statement. No matches returns an empty dictionary. An unknown statement raises `ValueError`. These catalogs describe what the package recognizes. Availability depends on the instrument and Yahoo's response.
 
 ## Find instruments and compare sectors
 

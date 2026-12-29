@@ -69,6 +69,19 @@ def test_adjustment_and_events(client, session):
     assert session.request.call_args.kwargs["params"]["events"] == "div"
 
 
+def test_daily_event_fallback_requires_a_unique_date():
+    data = chart([1, 86401], close=[2, 3])
+    data["events"] = {"dividends": {"2": {"amount": 1}, "86402": {"amount": 2}}}
+    rows = chart_rows(data, interval="1d", adjust=False)
+    assert [row["dividends"] for row in rows] == [1, 2]
+    assert all(
+        "dividends" not in row for row in chart_rows(data, interval="1h", adjust=False)
+    )
+    data["timestamp"] = [1, 3]
+    with pytest.raises(ResponseError, match="Ambiguous daily bar"):
+        chart_rows(data, interval="1d", adjust=False)
+
+
 def test_events_shared_by_symbols_and_windows(client, session):
     data = chart([1], close=[2])
     data["events"] = {

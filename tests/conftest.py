@@ -5,6 +5,13 @@ import pytest
 from yahooquery import Client
 
 
+def pytest_configure(config):
+    config.addinivalue_line(
+        "markers", "live: public checks requiring YAHOOQUERY_LIVE=1"
+    )
+    config.addinivalue_line("markers", "live_smoke: daily subset of live checks")
+
+
 def reply(body=None, *, status=200, text="", headers=None):
     response = Mock(
         status_code=status,

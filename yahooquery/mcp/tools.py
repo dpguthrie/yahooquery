@@ -8,8 +8,19 @@ from typing import Annotated, ClassVar, Literal
 from pydantic import BaseModel, Field, StringConstraints
 
 import yahooquery as yq
+from yahooquery.fields import FINANCIAL_FIELDS
+from yahooquery.financials import Statement
 
-from .models import Bar, Listing, Match, Metadata, Observation, Output, Quote
+from .models import (
+    Bar,
+    Listing,
+    Match,
+    Metadata,
+    MetricName,
+    Observation,
+    Output,
+    Quote,
+)
 
 Symbol = Annotated[
     str,
@@ -24,6 +35,7 @@ MAX_OFFSET = 1000
 
 
 class Request(BaseModel, extra="forbid", strict=True):
+    open_world: ClassVar[bool] = True
     output: ClassVar[type[Output]]
     invalid_input: ClassVar[str] = "Check ticker symbols against lookup_instruments."
 
@@ -43,7 +55,7 @@ class Page(Request):
     def project(self, result: yq.Result, meta: Metadata) -> list[dict]:
         rows = super().project(result, meta)
         end = self.offset + self.limit
-        # ISIN candidates arrive in one keyed response without upstream paging.
+        # ISIN matches and local catalogs arrive in full, keyed by name.
         if isinstance(result.data, dict):
             more = len(rows) > end
             rows = rows[self.offset : end]
@@ -97,12 +109,41 @@ class History(Request):
         return rows
 
 
+class SearchMetrics(Page):
+    """Find names for get_financials by keyword or Yahoo ID, entirely offline."""
+
+    open_world = False
+    output = Output[MetricName]
+    query: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)
+    ]
+    statement: Statement = "all"
+
+    async def fetch(self, client: yq.AsyncClient) -> yq.Result:
+        matches = yq.financial_metrics(self.statement, query=self.query)
+        rows = {
+            name: {
+                "statement": next(
+                    k for k, fields in FINANCIAL_FIELDS.items() if name in fields
+                ),
+                "yahooId": code,
+            }
+            for name, code in matches.items()
+        }
+        return yq.Result(rows, _key="metric")
+
+    def project(self, result, meta):
+        meta.source = "yahooquery"
+        return super().project(result, meta)
+
+
 class Financials(Request):
     """Get reported and restated statement metrics by fiscal period."""
 
     output = Output[Observation]
     invalid_input = (
-        "Check metric names and frequency. Try TotalRevenue with annual frequency."
+        "Check names with search_financial_metrics and verify frequency. "
+        "Try TotalRevenue with annual frequency."
     )
     symbols: list[Symbol] = Field(min_length=1, max_length=3)
     metrics: list[Metric] = Field(
@@ -110,7 +151,7 @@ class Financials(Request):
         max_length=4,
         description=(
             "Metric names without frequency prefixes, e.g. "
-            "TotalRevenue, BasicEPS or TotalAssets."
+            "TotalRevenue, BasicEPS or TotalAssets. Use search_financial_metrics."
         ),
     )
     frequency: Literal["annual", "quarterly", "trailing"] = "annual"
@@ -163,6 +204,7 @@ TOOLS: dict[str, type[Request]] = {
     "lookup_instruments": Lookup,
     "get_quotes": Quotes,
     "get_price_history": History,
+    "search_financial_metrics": SearchMetrics,
     "get_financials": Financials,
     "screen_instruments": Screen,
 }

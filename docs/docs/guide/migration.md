@@ -1,6 +1,6 @@
 # Migrating from 2.x
 
-In a fresh environment, run `python -m pip install 'yahooquery[pandas]==3.3.0'` for the example below. Keep your 2.x environment until you have compared the results you rely on.
+In a fresh environment, run `python -m pip install 'yahooquery[pandas]==3.4.0'` for the example below. Keep your 2.x environment until you have compared the results you rely on.
 
 Version 3 replaces the stateful Ticker, Screener and Research classes with a reusable `yq.Client`. Pass symbols directly to each method. Fetching is explicit. No data property makes a network request.
 
@@ -39,7 +39,7 @@ Use `to_polars()` with the Polars extra or `to_records()` with the base package.
 | `.corporate_guidance` | `c.corporate_events(s, guidance_only=True)` |
 | `.technical_insights`, `.recommendations` | `c.insights(s)`, `c.recommendations(s)` |
 | `Screener().get_screeners(ids, count=50)` | `c.screeners(ids, limit=50)` |
-| `Screener().available_screeners` | `list(yq.constants.SCREENERS)` |
+| `Screener().available_screeners` | `list(yq.predefined_screeners())` |
 | `Research().reports()`, `.trades()` | `c.reports(premium=True)`, `c.trade_ideas(premium=True)` with an authorized session |
 | `search(query, first_quote=True)` | `c.search(query, quotes_count=1).data["quotes"]` returns up to one match |
 | `get_currencies()`, `get_exchanges()` | `c.currencies()`, `c.exchanges()` |
