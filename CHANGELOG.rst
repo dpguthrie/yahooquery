@@ -1,6 +1,13 @@
 Change Log
 ==========
 
+3.3.0
+-----
+
+- Install yahooquery[mcp] to run a local, read-only Model Context Protocol server over stdio.
+- Look up instruments, retrieve quotes and daily price history, compare financial metrics and screen by region and price.
+- Receive structured rows, per-symbol errors and paging metadata. The Python client has no new required dependencies.
+
 3.2.0
 -----
 

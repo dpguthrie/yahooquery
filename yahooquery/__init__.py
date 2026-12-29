@@ -7,7 +7,7 @@ from .history import HistoryResult
 from .result import Result
 from .transport import ResponseError, SessionError, YahooError
 
-__version__ = "3.2.0"
+__version__ = "3.3.0"
 __all__ = [
     "AsyncClient",
     "AsyncEventHooks",

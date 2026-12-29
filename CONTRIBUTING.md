@@ -27,13 +27,14 @@ make test_with_warnings
 uv run --locked --extra dev python docs/build.py
 uv build --out-dir dist/check
 python3 tools/check_wheel.py dist/check/*.whl --python 3.11
+python3 tools/check_wheel.py dist/check/*.whl --python 3.11 --extras mcp
 python3 tools/check_wheel.py dist/check/*.whl --python 3.11 --extras calendars
 python3 tools/check_wheel.py dist/check/*.whl --python 3.11 --extras polars
-python3 tools/check_wheel.py dist/check/*.whl --python 3.12 --extras calendars,pandas,polars
+python3 tools/check_wheel.py dist/check/*.whl --python 3.12 --extras calendars,pandas,polars,mcp
 python3 tools/check_wheel.py dist/check/*.whl --python 3.13 --extras pandas
-python3 tools/check_wheel.py dist/check/*.whl --python 3.14 --extras calendars,pandas,polars
+python3 tools/check_wheel.py dist/check/*.whl --python 3.14 --extras calendars,pandas,polars,mcp
 python3 tools/check_wheel.py dist/check/*.whl --python 3.15
-python3 tools/check_wheel.py dist/check/*.whl --python 3.15 --extras calendars,pandas,polars
+python3 tools/check_wheel.py dist/check/*.whl --python 3.15 --extras calendars,pandas,polars,mcp
 ```
 
 Run `YAHOOQUERY_LIVE=1 uv run --all-extras pytest -W error` separately for public Yahoo checks. Run `uv run --all-extras python tools/benchmark_history.py` for the synthetic [history benchmark](docs/docs/benchmarks.md). The publish workflow runs on a published GitHub release with a tag matching the package version, optionally prefixed by `v`.
@@ -64,6 +65,10 @@ done
 ```
 
 Each JSON line reports first and repeat times, shape and a digest of the sorted symbol, date and close values. Check that row counts and `close_digest` agree for each symbol count before comparing medians. The script checks repeat values within a run. Yahoo can revise historical data. Network timings are unsuitable as a CI threshold.
+
+## MCP tools
+
+Keep optional imports inside `yahooquery/mcp`. Use the public `yq.AsyncClient` for data. Define bounded inputs and explicit output fields, document each tool in `docs/docs/guide/mcp.md` and test discovery, errors and structured results in `tests/mcp`. Run `uv run --locked --all-extras pytest -W error tests/mcp`. The stdio transport reserves stdout for protocol messages.
 
 ## Publishing documentation
 
