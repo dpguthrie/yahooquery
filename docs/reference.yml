@@ -31,7 +31,22 @@ arguments:
   investment_rating: Match a research investment rating.
   term: Match the time horizon of a trade idea.
   trend: Match a trade direction.
-  kind: Select one event category. Earnings use the client’s region.
+  kind: Select an event category. Unfiltered earnings use the client’s region. Economic releases default to all countries.
+  calendar.symbols: Only for earnings. One or more tickers replace the region filter. The result is one event list. An absent symbol may have no matching event.
+  country_code: Only for economic events. Supply a two-letter country code such as US or GB. Case is normalized.
+  market_status.market: Region whose trading status to request. Defaults to the configured country’s region.
+  market_summary.market: Select an index or asset group. Omit to keep Yahoo’s locale default.
+  criteria: 'Use ("region", "eq", "us") or ("intradayprice", operator, number). Operators are eq, gt, gte, lt and lte. Use ("intradayprice", "between", low, high) for a range. Combine with ("all", predicate, predicate) or ("any", predicate, predicate). See [screen limits](../guide/discovery.md#build-a-custom-screen).'
+  sort_by: Ask Yahoo to rank by ticker or current price.
+  descending: Put the highest values first. False requests ascending order.
+  screen.asset_type: Choose one asset class per request.
+  basis: Omit for Yahoo’s default. Use gaap or non_gaap to require that methodology. Missing explicit data produces a per-symbol error.
+  fuzzy: Ask Yahoo for approximate matches, including spelling variants.
+  research: Include available report listings in the researchReports section. Full articles require separate access.
+  isins: One or more 12-character ISINs with valid check digits.
+  field: Price column to align. For adjusted history use close. Yahoo may omit adjclose for intraday bars.
+  keys: Supply lowercase Yahoo keys from sectorKey or industryKey in asset_profile().
+  asset_type: Filter lookup matches by instrument type.
   query: Nonempty search text, such as a company name or ticker.
   quotes_count: Maximum quote matches. Use zero to omit quotes.
   news_count: Maximum news matches. Use zero to omit articles.
@@ -53,6 +68,8 @@ groups:
       - |
         Each symbol maps to a list of bars in timestamp order. A daily bar can include open, high, low, close, volume, adjclose and selected events. Intraday bars can share a local date. Use symbol and UTC timestamp as the key.
 
+        Read result.metadata[symbol] for the list of chart metadata dictionaries in request order. Use result.actions() for separate events and result.prices() for a wide price table.
+
         Illustrative record from `result.to_records()`, with some fields omitted.
 
         ```text
@@ -64,13 +81,16 @@ groups:
         See [price history](../guide/history.md) and [trading sessions](../dates.md).
     dividends:
       - Retrieve cash dividends from daily history.
-      - Each symbol maps to a list of date and dividends pairs. A symbol with no payouts has an empty list.
+      - Each symbol maps to a list of date and dividends pairs in date order. Multiple payouts can share a date. A symbol with no payouts has an empty list.
     quotes:
       - Fetch current quotes in batches.
       - One dictionary per symbol. Common fields include regularMarketPrice, regularMarketTime, currency and quoteType. Missing symbols appear in errors.
     validate:
       - Ask Yahoo which ticker symbols it recognizes.
       - 'Each symbol maps to a dictionary such as `{"valid": true}` in JSON. A false flag is a successful result. An omitted flag is an error.'
+    shares_outstanding: [Retrieve dated share counts., 'Rows per symbol include zero-based observation, UTC timestamp and integer shares_out or null. Multiple observations can disagree at one timestamp. Source order is preserved.']
+    futures_chain: [List futures contracts by root symbol., 'Each row has symbol (root), contractSymbol (contract name) and available details such as expireDate in Unix seconds. A listed contract can lack details.']
+    option_expirations: [List expiration dates without loading every contract., 'One list per underlying. Each expiration is a UTC datetime. Pass it to options(expiration=...).']
     options:
       - Fetch option contracts across one expiration or the whole chain.
       - Each symbol maps to a list of contracts. Rows include optionType (calls or puts), expiration, strike and contractSymbol when supplied. Dates are UTC datetimes.
@@ -136,13 +156,20 @@ groups:
     fund_sector_weightings: [Read sector weights., The `topHoldings.sectorWeightings` section per fund.]
     fund_category_holdings: [Get weights by asset class., A dictionary per fund containing fields of `topHoldings` whose names end in Position.]
   Screening and discovery:
+    screen: [Run a custom screen., 'One list with symbol, quoteType and a one-based rank that includes offset. Prices use each listing’s currency. Matches can move between pages.']
+    resolve_isin: [Find up to ten listing candidates per ISIN., 'Each input maps to a list with symbol, exchange and currency when available. Search provides candidates and a quote request adds currency. An empty list means no matches. Check each listing before use.']
+    market_status: [Read current market hours and status., 'One list of venue records with id, status, time, open, close, timezone and message when available. Times are provider strings. See the trading sessions guide for historical labels.']
     screeners: [Run predefined screens., 'Each requested screen name or UUID maps to quote records. Converted rows include screen, one-based rank and symbol. Failures use the requested screen key.']
-    calendar: [Find earnings announcements or market events in a date range., 'A list of records with ticker, startdatetime and companyshortname where available.']
+    sectors: [Fetch sector overviews and rankings., 'One object per sectorKey. Select topCompanies, topETFs, topMutualFunds or industries with a result converter.']
+    industries: [Fetch industry overviews and rankings., 'One object per industryKey. Select topCompanies, topPerformingCompanies or topGrowthCompanies for a table.']
+    analyst_ratings: [Rank current analyst ratings by Yahoo’s overall score., 'Rows per symbol include one-based rank, analyst, fin_score and any available rating_current and pt_current. Offset applies to each symbol.']
+    lookup: [Find ranked instruments by name or symbol., 'A list of matches with symbol, quoteType, exchange and provider rank where available. Use search() to include news.']
+    calendar: [Find economic releases or company events in a date range., 'Economic records include econ_release, country_code, period, startdatetime and available actual, prior, original and consensus text. Company records include ticker, startdatetime and companyshortname where available.']
     search: [Search Yahoo Finance by name or ticker., 'A mapping. Choose `result.to_records("quotes")` or `result.to_records("news")` for a table.']
     news: [Get recent articles for each symbol., 'A list of articles per symbol. The time filter applies after fetching up to limit articles, so older items can be absent.']
     currencies: [List currencies., A list of currency records with symbol and available shortName and longName fields.]
     exchanges: [Read Yahoo’s exchange and ticker suffix table., A list of exchange records including Suffix.]
-    market_summary: [Get a market snapshot for the configured locale., A list of quote records with symbol and market details.]
+    market_summary: [Get a market snapshot by locale or group., A list of quote records with symbol and market details.]
     trending: [Get popular tickers in the configured region., A list of records keyed by a symbol field.]
     reports: [Search research report listings., 'A list of report records. Look for id, report_title, report_date and ticker. Public listings may omit subscriber fields.']
     trade_ideas: [Search trade ideas., 'A list of ideas with id, ticker, startdatetime and trade_idea_title when supplied. Public listings cover active ideas.']
@@ -158,4 +185,6 @@ groups:
     to_records: [Convert a completed result to Python rows., A list of dictionaries. No DataFrame library is required.]
     to_pandas: [Build a pandas DataFrame locally., 'A pandas DataFrame with ordinary columns. Install `yahooquery[pandas]`.']
     to_polars: [Build a Polars DataFrame locally., 'A Polars DataFrame with ordinary columns. Install `yahooquery[polars]`.']
+    actions: [List individual events from a history result., 'A keyed Result with event, barDate when matched, barTimestamp from the event key, timestamp from the source date when supplied and the original fields. Both timestamps are UTC. Preserves errors.']
+    prices: [Compare one price field across symbols., 'A Result with one column per successful ticker. Rows use exchange-local date for daily or longer bars and UTC timestamp for intraday bars. Gaps are null. Duplicate cells raise ValueError. Preserves errors.']
     with_trade_dates: [Label intraday bars by trading session., 'A new Result preserves errors and original timestamps. It adds tradeDate or None outside sessions. Requires `yahooquery[calendars]`. See [trading sessions](../dates.md).']

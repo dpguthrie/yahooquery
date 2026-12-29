@@ -67,10 +67,10 @@ Each JSON line reports first and repeat times, shape and a digest of the sorted 
 
 ## Publishing documentation
 
-Edit the Markdown under `docs/docs`. Run `uv run --locked --extra dev python docs/build.py` from a full Git checkout. To check links and the version selector locally, serve `docs/site` with `python3 -m http.server --directory docs/site 8000` and open `http://localhost:8000/3.0/`.
+Edit the Markdown under `docs/docs`. Run `uv run --locked --extra dev python docs/build.py` from a full Git checkout. To check links and the version selector locally, serve `docs/site` with `python3 -m http.server --directory docs/site 8000` and open `http://localhost:8000/latest/`.
 
 Keep method descriptions, return shapes and argument guidance in `docs/reference.yml`. The build reads signatures, defaults, literal choices, screen names and metric IDs from the package. Add a focused example in `docs/hooks.py` when a method needs specific inputs. Run the strict build after changing public methods. Missing method descriptions, missing argument descriptions and invalid example calls fail the build.
 
-The build produces one Pages artifact. Material reads `versions.json` to switch between `2.x/` and `3.0/`. Each has its own search, sitemap, Markdown and agent index. The archive comes from the commit tagged `v2.4.1` and includes saved notebook output. No old package or notebook code runs. Unversioned links point to the archived pages and preserve heading fragments. Keep the archive commit available in CI.
+The build produces one Pages artifact. Material reads `versions.json` to switch between minor releases. Each version has its own search, sitemap, Markdown and agent index. Keep a full Git history and release tags in CI. For 3.x and later, the build uses the last stable `vMAJOR.MINOR.PATCH` tag on this branch for each older minor release. An isolated Python process loads the tagged package and its documentation hooks. The 2.x archive uses saved output from `v2.4.1` without executing the notebook. Unversioned Ticker links keep their heading fragments.
 
-The site root and `latest/` open 3.0. Keep the redirects for old Ticker links. The Docs workflow deploys on pushes to `main` with Pages configured for GitHub Actions. When preparing a release, check that the GitHub tag, wheel and PyPI versions agree and that the documentation installation commands work in a fresh environment.
+The site root and `latest/` open the current minor release. The Docs workflow builds on pushes to `main` and after Publish succeeds. Pages deployment waits for the package version’s tag on `main`. Verify that the GitHub tag, wheel and PyPI versions agree and test installation in a fresh environment.

@@ -11,6 +11,7 @@ from packaging.version import Version
 
 from yahooquery import AsyncClient, Client, HistoryResult, Result, __version__
 from yahooquery.constants import COUNTRIES, INTERVALS, MODULES_DICT, PERIODS, SCREENERS
+from yahooquery.discovery import Market
 from yahooquery.fields import FINANCIAL_FIELDS
 from yahooquery.financials import Frequency, Statement
 from yahooquery.history import HistoryEvent
@@ -30,6 +31,12 @@ OPTIONS = {
     "period": choices(PERIODS),
     "interval": choices(INTERVALS),
     "events": choices(get_args(HistoryEvent)),
+    "asset_type": choices(get_args(get_type_hints(Client.lookup)["asset_type"])),
+    "screen.asset_type": choices(get_args(get_type_hints(Client.screen)["asset_type"])),
+    "sort_by": choices(get_args(get_type_hints(Client.screen)["sort_by"])),
+    "market_status.market": choices(sorted(c["region"] for c in COUNTRIES.values())),
+    "market_summary.market": choices(get_args(Market)),
+    "field": choices(get_args(get_type_hints(HistoryResult.prices)["field"])),
     "kind": choices(get_args(get_type_hints(Client.calendar)["kind"])),
     "statement": choices(get_args(Statement)),
     "frequency": choices(get_args(Frequency)),
@@ -48,12 +55,22 @@ OPTIONS = {
 }
 
 EXAMPLES = {
+    "shares_outstanding": '"AAPL", start="2025-01-01"',
+    "screen": '("region", "eq", "us"), limit=5',
+    "market_status": 'market="GB"',
+    "market_summary": 'market="EUROPE"',
+    "resolve_isin": '"US0378331005"',
+    "futures_chain": '"CL=F"',
     "history": '["AAPL", "MSFT"], period="1mo", events=["dividends"]',
     "dividends": '"AAPL", start="2025-01-01"',
     "summary": '"AAPL", modules=["price", "assetProfile"]',
     "financials": '"AAPL", metrics=["TotalRevenue", "TotalAssets"]',
     "calendar": '"earnings", start="2025-01-01", end="2025-02-01"',
     "screeners": '["day_gainers", "most_actives"], limit=5',
+    "sectors": '"technology"',
+    "industries": '"semiconductors"',
+    "analyst_ratings": '"AAPL", limit=5',
+    "lookup": '"Apple", asset_type="equity", limit=5',
     "search": '"Apple", quotes_count=3, news_count=0',
     "reports": 'report_type="Analyst Report", limit=5',
     "trade_ideas": 'term="Long term", limit=5',
@@ -73,6 +90,11 @@ def display_type(annotation):
     elif kind == "requests.Session":
         kind = "Session or AsyncSession"
     elif kind.startswith("Literal[") or kind in {
+        "LookupType",
+        "ScreenType",
+        "SortField",
+        "Basis",
+        "Market",
         "Period",
         "Interval",
         "Frequency",
@@ -97,7 +119,7 @@ def argument_table(method, signature):
         info = descriptions.get(f"{method}.{name}") or descriptions[name]
         annotation = str(param.annotation)
         kind = annotation.removesuffix(" | None")
-        options = OPTIONS.get(name, "")
+        options = OPTIONS.get(f"{method}.{name}", OPTIONS.get(name, ""))
         if kind == "bool":
             options = "`True` or `False`."
         elif kind == "Date":
@@ -179,7 +201,9 @@ def method_page(owner, name, description, data, subscriber):
             "spaces. Choices in one filter use OR. Different filters use AND."
         )
     if owner is Client and name != "close":
-        if "symbols" in sig.parameters or "screens" in sig.parameters:
+        if name != "calendar" and {"symbols", "screens", "keys", "isins"}.intersection(
+            sig.parameters
+        ):
             yield (
                 "Inspect `result.data` for successes and `result.errors` for failures. "
                 "Conversion raises on partial results unless you pass "
@@ -199,6 +223,12 @@ def public_methods(cls):
         for name, value in vars(cls).items()
         if not name.startswith("_") and inspect.isfunction(value)
     }
+
+
+def on_config(config):
+    if not config.extra.get("archive"):
+        version = Version(VERSION)
+        config.site_url += f"{version.major}.{version.minor}/"
 
 
 def on_files(files, config):
@@ -243,9 +273,11 @@ def on_files(files, config):
         "Different fields use AND.",
         "## Results",
         "Symbol requests return `Result` with `data` and `errors` keyed by symbol. "
-        "Screens use the requested screen key. Search and market listings return "
+        "Saved screens use the requested screen key. Custom screens, calendars, "
+        "search and market listings return "
         "one payload in `data`. See [errors and retries](errors.md). "
-        "`HistoryResult` adds `interval` and "
+        "`HistoryResult` adds `interval`, per-window `metadata`, "
+        "[prices](api/prices.md), [actions](api/actions.md) and "
         "[with_trade_dates](api/with_trade_dates.md). "
         "All results support [local conversion](guide/frames.md).",
         "## Summary modules",

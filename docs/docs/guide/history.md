@@ -33,3 +33,26 @@ with Client() as client:
 ```
 
 Omit `events` to request all three categories. Pass one name or an iterable of `dividends`, `splits` and `capitalGains`. Yahoo's aliases `div` and `split` also work. Use `None` or an empty list to omit events. Unknown names fail before a request. DataFrames include only the selected event columns and use nulls on bars without an event. Splits are ratios, so a four-for-one split is 4. The `dividends` shortcut returns only bars with a payout.
+
+## Compare prices and inspect individual actions
+
+```python
+from yahooquery import Client
+
+with Client() as client:
+    history = client.history(["AAPL", "SAP.DE"], period="1y")
+    dates = client.option_expirations("AAPL").to_records()
+    if dates:
+        contracts = client.options("AAPL", expiration=dates[0]["expiration"])
+    futures = client.futures_chain("CL=F").to_records()
+
+print(history.prices("close").to_records()[:2])
+print(history.actions().to_records()[:2])
+print(history.metadata["AAPL"][0].get("exchangeTimezoneName"))
+```
+
+Both projections run locally and retain per-symbol errors. Check `history.errors` before indexing metadata. Each symbol has one metadata dictionary per chart request, in order. A change of currency, time zone or instrument type across windows fails that symbol.
+
+`prices()` uses exchange-local dates for daily and longer intervals. The same date can represent different closing instants. Intraday bars align by UTC timestamp. Each symbol keeps its own currency. Missing prices stay null. Duplicate cells raise `ValueError`. For adjusted history use `close`. A separate `adjclose` column is available only when Yahoo supplies it and adjustment is off.
+
+`actions()` retains each selected event, including events without a matching bar. Use `timestamp` for the reported event time and `barTimestamp` for the key Yahoo uses to associate it with a bar. When two events of one kind map to a single bar, that bar’s scalar value is null. Use the individual events to avoid missing either payout. Yahoo can aggregate events before sending a weekly or monthly chart.

@@ -13,23 +13,29 @@ from .data import (
     Names,
     check_symbol,
     exchange_rows,
+    future_rows,
     option_rows,
     path_symbol,
     series_rows,
+    share_rows,
     summary_data,
+    unwrap,
+    utc_seconds,
     validate_fields,
 )
 from .discovery import (
     PAGE_SIZE,
     check_page,
+    check_progress,
     documents,
+    page_rows,
     page_total,
     screen_quotes,
     visualization_params,
 )
-from .history import EVENT_CODES, ChartWindow, chart_rows, merge_bars
+from .history import EVENT_CODES, Chart, ChartWindow, chart_rows, merge_bars
 from .quotes import Batch, quotes_by_symbol, validation_by_symbol
-from .transport import BASE, ResponseError, YahooError, records, single
+from .transport import BASE, ResponseError, YahooError, mapping, records, single
 
 PUBLIC = "https://query1.finance.yahoo.com"
 METRIC_BATCH = 500
@@ -80,8 +86,11 @@ async def history(
     prepost: bool,
     adjust: bool,
     events: tuple[str, ...],
-) -> list[dict]:
+) -> Chart:
     bars: dict[datetime, dict] = {}
+    metadata: list[dict] = []
+    actions: dict = {}
+    identity: dict = {}
     codes = ",".join(EVENT_CODES[kind] for kind in events)
     for window in ranges:
         chart = single(
@@ -94,11 +103,19 @@ async def history(
                 **window,
             )
         )
-        check_symbol(symbol, single(chart.get("meta")))
+        meta = single(chart.get("meta"))
+        check_symbol(symbol, meta)
+        for field in ("exchangeTimezoneName", "currency", "instrumentType"):
+            if field in meta and identity.setdefault(field, meta[field]) != meta[field]:
+                raise ResponseError(f"Inconsistent chart {field}")
+        metadata.append(meta)
         merge_bars(
-            bars, chart_rows(chart, interval=interval, adjust=adjust, events=events)
+            bars,
+            chart_rows(
+                chart, interval=interval, adjust=adjust, events=events, actions=actions
+            ),
         )
-    return [bars[t] for t in sorted(bars)]
+    return Chart([bars[t] for t in sorted(bars)], metadata, list(actions.values()))
 
 
 async def series(
@@ -127,6 +144,59 @@ async def series(
             padTimeSeries=False,
         )
         rows.extend(series_rows(symbol, records(result), batch, parse))
+    return rows
+
+
+async def shares(
+    http: AsyncTransport, symbol: str, period: tuple[int, int]
+) -> list[dict]:
+    data = await http.query(
+        f"/ws/fundamentals-timeseries/v1/finance/timeseries/{path_symbol(symbol)}",
+        "timeseries",
+        symbol=symbol,
+        period1=period[0],
+        period2=period[1],
+    )
+    return share_rows(symbol, single(data))
+
+
+async def futures(http: AsyncTransport, symbol: str) -> list[dict]:
+    data = await summary(http, symbol, ["futuresChain"], False)
+    return future_rows(symbol, mapping(data["futuresChain"], "futures chain"))
+
+
+async def custom_screen(
+    http: AsyncTransport, config: dict, limit: int, offset: int
+) -> list[dict]:
+    rows: list[dict] = []
+    seen: set = set()
+    while len(rows) < limit:
+        pos = offset + len(rows)
+        size = min(PAGE_SIZE, limit - len(rows))
+        page = single(
+            await http.query(
+                "/v1/finance/screener",
+                host=PUBLIC,
+                auth=True,
+                formatted=False,
+                payload=dict(config, offset=pos, size=size),
+            )
+        )
+        items = page_rows(page.get("quotes"), page.get("start"), pos, size)
+        if page.get("count") != len(items):
+            raise ResponseError("Incorrect number of screen matches")
+        for rank, item in enumerate(items, pos + 1):
+            if (
+                not isinstance(item.get("symbol"), str)
+                or not item["symbol"]
+                or item.get("quoteType") != config["quoteType"]
+            ):
+                raise ResponseError("Unexpected screen match")
+            rows.append(dict(item, rank=rank))
+        signature = tuple(item["symbol"] for item in items)
+        check_progress(seen, signature)
+        if not items or offset + len(rows) >= page_total(page, offset + limit):
+            break
     return rows
 
 
@@ -188,11 +258,8 @@ async def visualization(
     return rows
 
 
-async def options(
-    http: AsyncTransport, symbol: str, expiration: int | None
-) -> list[dict]:
-    params: dict = {"getAllData": True} if expiration is None else {"date": expiration}
-    chain = single(
+async def _chain(http: AsyncTransport, symbol: str, **params) -> dict:
+    return single(
         await http.query(
             f"/v7/finance/options/{path_symbol(symbol)}",
             "optionChain",
@@ -201,11 +268,127 @@ async def options(
             **params,
         )
     )
-    return option_rows(chain, symbol, expiration)
+
+
+async def options(
+    http: AsyncTransport, symbol: str, expiration: int | None
+) -> list[dict]:
+    params: dict = {"getAllData": True} if expiration is None else {"date": expiration}
+    return option_rows(await _chain(http, symbol, **params), symbol, expiration)
+
+
+async def expirations(http: AsyncTransport, symbol: str) -> list[dict]:
+    chain = await _chain(http, symbol)
+    check_symbol(symbol, chain, "underlyingSymbol")
+    check_symbol(symbol, single(chain.get("quote")))
+    dates = chain.get("expirationDates")
+    if not isinstance(dates, list):
+        raise ResponseError("Missing option expirations")
+    return [{"expiration": utc_seconds(stamp)} for stamp in dates]
+
+
+async def profile(http: AsyncTransport, group: str, key: str) -> dict:
+    response = await http.query(
+        f"/v1/finance/{group}/{key}",
+        None,
+        host=PUBLIC,
+        auth=True,
+        formatted=False,
+        withReturns=True,
+    )
+    data = mapping(response.get("data"), group)
+    if data.get("key") != key:
+        raise ResponseError(f"Unexpected {group} key for {key}")
+    return unwrap(data)
+
+
+async def analyst_ratings(
+    http: AsyncTransport, symbol: str, limit: int, offset: int
+) -> list[dict]:
+    rows: list[dict] = []
+    seen: set = set()
+    while len(rows) < limit:
+        pos = offset + len(rows)
+        size = min(PAGE_SIZE, limit - len(rows))
+        page = await http.query(
+            "/v2/ratings/",
+            None,
+            host=PUBLIC,
+            auth=True,
+            symbol=symbol,
+            limit=size,
+            offset=pos,
+            order_by="fin_score",
+            desc=True,
+            exclude_noncurrent=True,
+        )
+        items = page_rows(page.get("items"), page.get("offset"), pos, size)
+        ids = tuple(item.get("uuid") for item in items)
+        if all(isinstance(uid, str) and uid for uid in ids):
+            check_progress(seen, ids)
+        for rank, item in enumerate(items, pos + 1):
+            check_symbol(symbol, item, "ticker")
+            if not isinstance(item.get("analyst"), str) or not item["analyst"]:
+                raise ResponseError("Missing analyst name")
+            rows.append(dict(unwrap(item), rank=rank))
+        if not items or offset + len(rows) >= page_total(page, offset + len(rows)):
+            break
+    return rows
+
+
+async def lookup(
+    http: AsyncTransport, query: str, asset_type: str, limit: int, offset: int
+) -> list[dict]:
+    rows: list[dict] = []
+    seen: set = set()
+    while len(rows) < limit:
+        pos = offset + len(rows)
+        size = min(PAGE_SIZE, limit - len(rows))
+        page = single(
+            await http.query(
+                "/v1/finance/lookup",
+                host=PUBLIC,
+                auth=True,
+                query=query,
+                type=asset_type,
+                count=size,
+                start=pos,
+                formatted=False,
+                fetchPricingData=True,
+            )
+        )
+        items = page_rows(page.get("documents"), page.get("start"), pos, size)
+        for item in items:
+            if not isinstance(item.get("symbol"), str) or not item["symbol"]:
+                raise ResponseError("Missing lookup symbol")
+            if asset_type != "all" and item.get("quoteType") != asset_type:
+                raise ResponseError("Unexpected lookup instrument")
+        check_progress(
+            seen,
+            tuple(
+                (r["symbol"], str(r.get("exchange")), str(r.get("quoteType")))
+                for r in items
+            ),
+        )
+        rows.extend(items)
+        # Yahoo's total describes this page. lookupTotals counts all matches.
+        totals = mapping(page.get("lookupTotals"), "lookup totals")
+        total = totals.get(asset_type)
+        if type(total) is not int or total < 0:
+            raise ResponseError("Invalid lookup total")
+        if not items or offset + len(rows) >= total:
+            break
+    return rows
 
 
 async def search(
-    http: AsyncTransport, query: str, quotes_count: int, news_count: int
+    http: AsyncTransport,
+    query: str,
+    quotes_count: int,
+    news_count: int,
+    *,
+    fuzzy: bool = False,
+    research: bool = False,
 ) -> dict:
     return await http.query(
         "/v1/finance/search",
@@ -213,7 +396,34 @@ async def search(
         q=query,
         quotesCount=quotes_count,
         newsCount=news_count,
+        enableResearchReports=research or None,
+        enableFuzzyQuery=fuzzy or None,
     )
+
+
+async def isin_matches(http: AsyncTransport, isin: str) -> list[dict]:
+    data = await search(http, isin, 10, 0)
+    candidates = data.get("quotes")
+    if not isinstance(candidates, list):
+        raise ResponseError("Missing ISIN candidates")
+    matches = records(candidates)
+    for row in matches:
+        symbol = row.get("symbol")
+        if (
+            not isinstance(symbol, str)
+            or not symbol
+            or "," in symbol
+            or not row.get("exchange")
+        ):
+            raise ResponseError("Invalid ISIN candidate")
+    if matches:
+        prices = await quotes(http, [r["symbol"] for r in matches])
+        for row in matches:
+            quote = prices.get(row["symbol"].upper())
+            if isinstance(quote, ResponseError):
+                raise quote
+            row["currency"] = (quote or {}).get("currency", row.get("currency"))
+    return matches
 
 
 async def news(
@@ -234,9 +444,33 @@ async def currencies(http: AsyncTransport) -> list[dict]:
     return records(await http.query("/v1/finance/currencies", "currencies"))
 
 
-async def market_summary(http: AsyncTransport) -> list[dict]:
+async def market_status(http: AsyncTransport, region: str) -> list[dict]:
+    data = await http.query(
+        "/v6/finance/markettime",
+        None,
+        host=PUBLIC,
+        key="finance",
+        region=region,
+        formatted=True,
+    )
+    groups = mapping(data.get("finance"), "finance").get("marketTimes")
+    if not isinstance(groups, list):
+        raise ResponseError("Missing market times")
+    rows = []
+    for group in records(groups):
+        if not isinstance(group.get("marketTime"), list):
+            raise ResponseError("Missing market status")
+        rows.extend(records(group["marketTime"]))
+    if rows and not any(row.get("id") == region.lower() for row in rows):
+        raise ResponseError("Unexpected market region")
+    return rows
+
+
+async def market_summary(http: AsyncTransport, market: str | None) -> list[dict]:
     return records(
-        await http.query("/v6/finance/quote/marketSummary", "marketSummaryResponse")
+        await http.query(
+            "/v6/finance/quote/marketSummary", "marketSummaryResponse", market=market
+        )
     )
 
 

@@ -189,6 +189,21 @@ VIZ_CONFIG: dict[str, dict] = {
             "description",
         ],
     },
+    "economic": {
+        "sortType": "ASC",
+        "sortField": "startdatetime",
+        "entityIdType": "economic_event",
+        "includeFields": [
+            "econ_release",
+            "country_code",
+            "startdatetime",
+            "period",
+            "after_release_actual",
+            "consensus_estimate",
+            "prior_release_actual",
+            "originally_reported_actual",
+        ],
+    },
     "earnings": {
         "sortType": "DESC",
         "sortField": "intradaymarketcap",

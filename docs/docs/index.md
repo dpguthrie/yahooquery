@@ -1,6 +1,6 @@
 # Fetch your first price history
 
-Use the **yahooquery 3.0.0 package** to request data from Yahoo Finance’s unofficial endpoints. If your code starts with `from yahooquery import Ticker`, see [Migrating from 2.x](guide/migration.md).
+Use the **yahooquery 3.1.0 package** to request data from Yahoo Finance’s unofficial endpoints. If your code starts with `from yahooquery import Ticker`, see [Migrating from 2.x](guide/migration.md).
 
 ## Install yahooquery
 
@@ -9,11 +9,11 @@ Use Python 3.9 or later. Install the package in a virtual environment.
 ```sh
 python -m venv .venv
 source .venv/bin/activate
-python -m pip install "yahooquery==3.0.0"
+python -m pip install "yahooquery==3.1.0"
 python -c "import yahooquery; print(yahooquery.__version__)"
 ```
 
-On Windows PowerShell, activate the environment with `.venv\Scripts\Activate.ps1`. Check that the printed version is `3.0.0`. No DataFrame library or Yahoo account is required for this example.
+On Windows PowerShell, activate the environment with `.venv\Scripts\Activate.ps1`. Check that the printed version is `3.1.0`. No DataFrame library or Yahoo account is required for this example.
 
 ## Compare two closing prices
 
@@ -50,4 +50,4 @@ On success you’ll see a line for AAPL and another for MSFT. The date uses the 
 
 ## Markdown for agents
 
-Start with the [3.0 Markdown index](https://dpguthrie.github.io/yahooquery/3.0/llms.txt) to find one task. The [combined 3.0 guide](https://dpguthrie.github.io/yahooquery/3.0/llms-full.txt) includes the API reference and migration guide. For `Ticker`, use the separate [2.x index](https://dpguthrie.github.io/yahooquery/2.x/llms.txt).
+Start with the [3.1 Markdown index](https://dpguthrie.github.io/yahooquery/3.1/llms.txt) to find one task. The [combined 3.1 guide](https://dpguthrie.github.io/yahooquery/3.1/llms-full.txt) includes the API reference and migration guide. For `Ticker`, use the separate [2.x index](https://dpguthrie.github.io/yahooquery/2.x/llms.txt).

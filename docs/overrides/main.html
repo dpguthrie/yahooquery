@@ -3,7 +3,7 @@
 {% block announce %}
   {% if config.extra.archive %}
     You’re reading the 2.x docs. Some Yahoo endpoints have changed.
-    <a href="{{ base_url }}/../3.0/guide/migration/">Migrate to 3.0</a>
+    <a href="{{ base_url }}/../{{ config.extra.latest }}/guide/migration/">Migrate from 2.x</a>
   {% else %}
     Using Ticker, Screener or Research?
     <a href="{{ base_url }}/../2.x/">Read the 2.x docs</a>

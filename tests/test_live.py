@@ -125,3 +125,51 @@ def test_international_statements_and_listings():
     assert len({r["currencyCode"] for r in result.to_records()}) > 1
     assert {r["expiration"] for r in one.to_records()} == {expiry}
     assert len({r["expiration"] for r in contracts}) > 1
+
+
+def test_public_discovery():
+    with Client() as client:
+        sectors = client.sectors("technology")
+        industries = client.industries("semiconductors")
+        ratings = client.analyst_ratings("AAPL", limit=2)
+        matches = client.lookup("Apple", asset_type="equity", limit=3)
+        events = client.calendar(
+            "economic", start="2026-12-01", end="2026-12-05", limit=2
+        )
+    assert sectors.to_records("topCompanies")[0]["sectorKey"] == "technology"
+    assert industries.to_records("topCompanies")[0]["industryKey"] == "semiconductors"
+    assert ratings.to_records()[0]["ticker"] == "AAPL"
+    assert matches.data and all(row["quoteType"] == "equity" for row in matches.data)
+    assert events.data and all("econ_release" in row for row in events.data)
+
+
+def test_market_data():
+    with Client() as client:
+        assert client.market_status(market="GB").data[0]["id"] == "gb"
+        assert client.market_summary(market="EUROPE").data[0]["symbol"]
+        for kind in ("equity", "etf", "mutualfund"):
+            rows = client.screen(
+                ("all", ("region", "eq", "us"), ("intradayprice", "gt", 1)),
+                asset_type=kind,
+                limit=2,
+                offset=2,
+            ).data
+            assert rows and all(row["quoteType"] == kind.upper() for row in rows)
+        assert (
+            client.shares_outstanding("AAPL", start="2025-01-01")
+            .to_records()[0]["timestamp"]
+            .tzinfo
+        )
+        assert client.option_expirations("AAPL").to_records()[0]["expiration"].tzinfo
+        assert client.futures_chain("CL=F").to_records()[0]["contractSymbol"]
+        assert client.earning_history("MSFT", basis="gaap").to_records()
+        assert client.earnings_trend("MSFT", basis="non_gaap").to_records()
+        assert client.resolve_isin("US0378331005").to_records()[0]["exchange"]
+        assert client.lookup("USD", asset_type="currency", limit=1).data
+        assert "researchReports" in client.search("AAPL", research=True).data
+        earnings = client.calendar(
+            "earnings", symbols=["AAPL", "MSFT"], start="2025-01-01", end="2026-01-01"
+        )
+        assert earnings.data and all(
+            r["ticker"] in ("AAPL", "MSFT") for r in earnings.data
+        )

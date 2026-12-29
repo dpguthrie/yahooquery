@@ -2,18 +2,52 @@
 
 from __future__ import annotations
 
+import re
 from datetime import datetime, timezone
+from typing import Literal
 
 from .constants import VIZ_CONFIG
-from .data import Date, Names, epoch
+from .data import Date, Names, epoch, names
 from .transport import ResponseError, mapping, records
 
+LookupType = Literal[
+    "all",
+    "equity",
+    "etf",
+    "mutualfund",
+    "index",
+    "future",
+    "cryptocurrency",
+    "currency",
+]
 PAGE_SIZE = 100
 REPORT_FIELDS = (
     "report_date report_type report_title abstract ticker pdf_url provider "
     "snapshot_url sector id industry investment_rating_status investment_rating "
     "target_price_status eps_status"
 ).split()
+
+
+def profile_keys(keys: Names) -> list[str]:
+    result = names(keys)
+    if not all(re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", key) for key in result):
+        raise ValueError("Use lowercase sector or industry keys")
+    return result
+
+
+def page_rows(items: object, position: object, expected: int, size: int) -> list[dict]:
+    if type(position) is not int or position != expected:
+        raise ResponseError("Unexpected page offset")
+    if not isinstance(items, list) or len(items) > size:
+        raise ResponseError("Invalid page rows")
+    return records(items)
+
+
+def check_progress(seen: set, signature: tuple) -> None:
+    if signature:
+        if signature in seen:
+            raise ResponseError("Repeated page")
+        seen.add(signature)
 
 
 def check_page(limit: int, offset: int) -> None:
@@ -119,3 +153,78 @@ def visualization_params(
             filters = {**filters, "is_active": "true"}
     config["query"] = _query(filters, date_field, start, end)
     return config
+
+
+ScreenType = Literal["equity", "etf", "mutualfund"]
+SortField = Literal["ticker", "intradayprice"]
+Market = Literal[
+    "US",
+    "GB",
+    "CA",
+    "DE",
+    "FR",
+    "HK",
+    "AU",
+    "EUROPE",
+    "ASIA",
+    "RATES",
+    "COMMODITIES",
+    "CURRENCIES",
+    "CRYPTOCURRENCIES",
+]
+MAX_DEPTH = 5
+MAX_CLAUSES = 50
+
+
+def screen_query(criteria: tuple) -> dict:
+    """Compile a bounded tree of predicates shared by all three screens."""
+    remaining = MAX_CLAUSES
+
+    def clause(node: tuple, depth: int) -> dict:
+        nonlocal remaining
+        remaining -= 1
+        if (
+            remaining < 0
+            or depth > MAX_DEPTH
+            or not isinstance(node, tuple)
+            or not node
+        ):
+            raise ValueError("Invalid or oversized screen criteria")
+        if node[0] in ("all", "any"):
+            if len(node) in (1, 2) or len(node) - 1 > remaining:
+                raise ValueError(
+                    "Expected two or more predicates within the clause limit"
+                )
+            return {
+                "operator": "AND" if node[0] == "all" else "OR",
+                "operands": [clause(child, depth + 1) for child in node[1:]],
+            }
+        if len(node) in (3, 4):
+            field, op, *values = node
+            if (
+                field == "region"
+                and op == "eq"
+                and len(values) == 1
+                and isinstance(values[0], str)
+                and re.fullmatch("[a-z]{2}", values[0])
+            ):
+                return {"operator": "EQ", "operands": [field, *values]}
+            if (
+                field == "intradayprice"
+                and op in ("eq", "gt", "gte", "lt", "lte", "between")
+                and len(values) == (2 if op == "between" else 1)
+                and all(
+                    type(v) in (float, int) and 0 <= v < float("inf") for v in values
+                )
+                and values[0] <= values[-1]
+            ):
+                return {
+                    "operator": "BTWN" if op == "between" else op.upper(),
+                    "operands": [field, *values],
+                }
+        raise ValueError("Invalid screen predicate")
+
+    query = clause(criteria, 1)
+    if query["operator"] not in ("AND", "OR"):
+        return {"operator": "AND", "operands": [query]}
+    return query

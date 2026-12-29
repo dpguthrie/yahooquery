@@ -15,12 +15,109 @@ print(matches[:2])
 
 - `screeners(screens, limit=25, offset=0)` accepts names or UUIDs. The limit applies to each screen. Tables include screen, rank and symbol. See the [screen catalog](../api/screens.md) or `yahooquery.constants.SCREENERS` for known names. Unlisted names are passed through to Yahoo. If Yahoo marks a screen as premium and omits quotes, the screen appears in `result.errors`.
 - `reports()` accepts report_type, sector and investment_rating. `trade_ideas()` accepts term, sector and trend. Multiple choices within a field use OR. Different fields use AND. Both take start, end, limit and offset. Public results are listings and may lack subscriber fields. Yahoo controls which filters are available.
-- `calendar(kind, start=..., end=..., limit=100, offset=0)` requests earnings, splits or ipo. Visualization date filters use whole days.
-- `search(query, quotes_count=10, news_count=10)` returns a mapping. Choose the quotes or news section for a table.
-- `currencies()`, `exchanges()`, `market_summary()` and `trending()` return lists. Country defaults are in `yahooquery.constants.COUNTRIES`.
+- `calendar(kind, start=..., end=..., symbols=None, country_code=None, limit=100, offset=0)` requests earnings, splits, ipo or economic events. Visualization date filters use whole days.
+- `search(query, quotes_count=10, news_count=10, fuzzy=False, research=False)` returns a mapping. Select quotes, news or researchReports for a table.
+- `currencies()`, `exchanges()`, `market_summary(market=None)` and `trending()` return lists. Country defaults are in `yahooquery.constants.COUNTRIES`.
+
+## Find instruments and compare sectors
+
+Use `lookup()` for instrument matches and `search()` for mixed results such as news and quotes. Find the sector and industry keys on a company profile. These keys identify groups, so a company symbol remains a separate column.
+
+```python
+from yahooquery import Client
+
+with Client() as client:
+    matches = client.lookup("Apple", asset_type="equity", limit=5)
+    profile = client.asset_profile("AAPL").data["AAPL"]
+    sectors = client.sectors(profile["sectorKey"])
+    industries = client.industries(profile["industryKey"])
+    ratings = client.analyst_ratings(["AAPL", "MSFT"], limit=3)
+
+print(matches.to_records())
+print(sectors.to_records("topCompanies")[:3])
+print(industries.to_records("topGrowthCompanies")[:3])
+print(ratings.to_records())
+```
+
+The rankings cover selected companies. They do not enumerate all constituents. Lookup preserves Yahoo’s rank field. Analyst ratings use a one-based position per symbol sorted by overall score. A score of zero differs from missing coverage. Use `grading_history()` for historical changes and `recommendation_trend()` for aggregate counts.
+
+## Find global economic releases
+
+```python
+from yahooquery import Client
+
+with Client() as client:
+    releases = client.calendar("economic", start="2026-12-01", end="2026-12-05")
+print(releases.to_records()[:3])
+```
+
+This query covers December 1 through 4 in UTC. Rows use `econ_release`, `country_code`, `period` and `startdatetime`. Preserve the units in `after_release_actual`, `consensus_estimate`, `prior_release_actual` and `originally_reported_actual` before comparing them. An unpublished value can be null.
 
 ## Subscriber access
 
 Use a session already authorized for the service. The client does not collect passwords or complete verification. Use `premium=True` on financials, corporate_events, insights, reports or trade_ideas. Other subscriber routes are `report(report_id)`, `trade_idea(idea_id)`, `company_360(symbols)`, `technical_events(symbols)`, `portal(symbols)`, `fair_value(symbols)` and `value_analyzer(symbols, drilldown=False)`.
 
 Subscriber responses have not been verified with an entitled account. These routes may have changed. A denied subscriber request never falls back to public listings.
+
+## Build a custom screen
+
+```python
+from yahooquery import Client
+
+criteria = (
+    "all",
+    ("any", ("region", "eq", "us"), ("region", "eq", "ca")),
+    ("intradayprice", "between", 10, 50),
+)
+with Client() as client:
+    matches = client.screen(criteria, asset_type="etf", sort_by="intradayprice",
+                            descending=False, limit=10, offset=0)
+    status = client.market_status(market="GB")
+    summary = client.market_summary(market="EUROPE")
+print(matches.to_records()[:2])
+```
+
+Use `equity`, `etf` or `mutualfund`. The region accepts a lowercase two-letter code and equality only. Price comparisons accept `eq`, `gt`, `gte`, `lt`, `lte` and the two-bound `between` form. Use finite nonnegative numbers in listing currency and put the lower bound first. Groups require at least two children. Use at most 50 nodes including groups and at most five levels. Sort by `ticker` or `intradayprice`. Quotes and rankings may move between page requests.
+
+Use market status for a current snapshot. The region changes which hours Yahoo returns. Its region codes differ from the summary’s market groups. Use [trading sessions](../dates.md) for historical dates.
+
+## Narrow a search or calendar
+
+```python
+from yahooquery import AsyncClient
+
+async def inspect_listings():
+    async with AsyncClient() as client:
+        listings = await client.resolve_isin(["US0378331005", "GB0005405286"])
+        reports = await client.search("AAPL", research=True)
+        earnings = await client.calendar("earnings", symbols=["AAPL", "MSFT"],
+                                         start="2025-01-01", end="2026-01-01")
+        releases = await client.calendar("economic", country_code="US",
+                                         start="2025-01-01", end="2025-02-01")
+    return listings.to_records(), reports.to_records("researchReports"), earnings, releases
+```
+
+Verify the exchange and currency even for a single candidate. A depositary receipt can have several listings. A search result cannot certify an exact match. For approximate company name searches pass `fuzzy=True` to `search()`. For currency lookup use a code or pair such as `USD` or `EURUSD=X`. The earnings symbol filter replaces the default region. Missing events contribute no rows.
+
+## Compare earnings estimates and shares
+
+```python
+from yahooquery import Client
+
+with Client() as client:
+    estimates = client.earnings_trend("MSFT", basis="gaap").to_records()
+    actuals = client.earning_history("MSFT", basis="gaap").to_records()
+    shares = client.shares_outstanding("AAPL", start="2025-01-01", end="2026-01-01")
+    notices = client.summary("VZ", "corporateActions")
+    targets = client.financial_data("MSFT").to_records()
+    weights = client.fund_sector_weightings("SPY")
+print([r.get("epsRevisions") for r in estimates])
+print(notices.to_records("corporateActions.corporateActions"))
+print(targets[0].get("targetMeanPrice"))
+```
+
+Use the same basis when comparing actuals with estimates. Omit it for Yahoo’s default. For both bases in one request use `summary()` with `earningsTrendGaap`, `earningsTrendNonGaap`, `earningsHistoryGaap` and `earningsHistoryNonGaap`. Select the `trend` or `history` section within the requested module. The company default can differ from your requested basis.
+
+Compare `earningsEstimate`, `revenueEstimate`, `epsTrend` and `epsRevisions` by `period`. Use industry and index trends for peer context. Retain missing periods. For fund costs and holdings see `fund_profile()` and `fund_top_holdings()`. An announced dividend and a historical distribution describe different events.
+
+Share observations run from the inclusive start to the exclusive end. Each source observation has an index. Counts can repeat or disagree at one instant. They differ from weighted-average shares used for EPS. Keep `TotalRevenue` and `TotalRevenueAsReportedSupplemental` separate because they can differ for financial institutions.

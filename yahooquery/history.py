@@ -5,14 +5,15 @@ from __future__ import annotations
 import time
 from collections import defaultdict
 from collections.abc import Iterable, Iterator
-from datetime import date, datetime, timezone
+from dataclasses import dataclass
+from datetime import date, datetime
 from math import isfinite
 from typing import Literal, TypedDict, Union
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from ._trade_dates import trade_dates
 from .constants import INTERVALS, PERIODS
-from .data import Date, bounds
+from .data import Date, bounds, utc_seconds
 from .result import Result
 from .transport import ResponseError, mapping, single
 
@@ -41,12 +42,77 @@ def select_events(events: Events) -> tuple[str, ...]:
     return tuple(name for name, code in EVENT_CODES.items() if code in selected)
 
 
+@dataclass
+class Chart:
+    bars: list[dict]
+    metadata: list[dict]
+    actions: list[dict]
+
+
 class HistoryResult(Result[dict[str, list[dict]]]):
     """History bars with optional local trading-session labels."""
 
     def __init__(self, result: Result[dict[str, list[dict]]], interval: str):
         super().__init__(result.data, result.errors, "symbol", result._schema)
         self.interval = interval
+        self.metadata: dict[str, list[dict]] = {key: [] for key in self.data}
+        self._actions: dict[str, list[dict]] = {key: [] for key in self.data}
+
+    @classmethod
+    def _from_charts(
+        cls, result: Result[dict[str, Chart]], interval: str, schema: dict[str, type]
+    ) -> HistoryResult:
+        bars = Result(
+            {key: chart.bars for key, chart in result.data.items()},
+            result.errors,
+            "symbol",
+            schema,
+        )
+        history = cls(bars, interval)
+        for key, chart in result.data.items():
+            history.metadata[key] = chart.metadata
+            history._actions[key] = chart.actions
+        return history
+
+    def actions(self) -> Result[dict[str, list[dict]]]:
+        """Return selected events at their source time, independent of bar alignment."""
+        return Result(
+            self._actions,
+            self.errors.copy(),
+            "symbol",
+            {
+                "event": str,
+                "timestamp": datetime,
+                "barTimestamp": datetime,
+                "barDate": date,
+            },
+        )
+
+    def prices(
+        self, field: Literal["open", "high", "low", "close", "adjclose"] = "close"
+    ) -> Result[list[dict]]:
+        """Align one price per symbol by daily date or intraday instant."""
+        if (
+            field not in ("open", "high", "low", "close", "adjclose")
+            or field not in self._schema
+        ):
+            raise ValueError("Choose an available price field")
+        key = "timestamp" if self.interval.endswith(("m", "h")) else "date"
+        schema = {key: self._schema[key], **dict.fromkeys(self.data, float)}
+        table: dict[date, dict] = {}
+        for symbol, bars in self.data.items():
+            for bar in bars:
+                stamp = bar[key]
+                row = table.setdefault(stamp, {key: stamp})
+                if symbol in row:
+                    raise ValueError(f"Duplicate {key} for {symbol}")
+                row[symbol] = bar.get(field)
+        blank = dict.fromkeys(schema)
+        return Result(
+            [{**blank, **table[t]} for t in sorted(table)],
+            self.errors.copy(),
+            _schema=schema,
+        )
 
     def with_trade_dates(
         self, calendar: str, *, trade_calendar: str | None = None
@@ -129,15 +195,6 @@ def _adjust(row: dict) -> None:
     row["close"] = adjusted
 
 
-def _utc(stamp: int) -> datetime:
-    if type(stamp) is not int:
-        raise ResponseError("Invalid chart timestamp")
-    try:
-        return datetime.fromtimestamp(stamp, timezone.utc)
-    except (ValueError, OverflowError, OSError) as exc:
-        raise ResponseError("Invalid chart timestamp") from exc
-
-
 def _local_day(timestamp: datetime, zone: ZoneInfo) -> date:
     # Yahoo already dates daily bars. A time of day alone cannot identify a session.
     try:
@@ -171,7 +228,12 @@ def _columns(data: dict, count: int, adjust: bool) -> dict[str, list]:
 
 
 def chart_rows(
-    data: dict, *, interval: str, adjust: bool, events: tuple[str, ...] = ALL_EVENTS
+    data: dict,
+    *,
+    interval: str,
+    adjust: bool,
+    events: tuple[str, ...] = ALL_EVENTS,
+    actions: dict | None = None,
 ) -> list[dict]:
     meta = mapping(data.get("meta", {}), "chart metadata")
     actual = meta.get("dataGranularity")
@@ -182,18 +244,18 @@ def chart_rows(
     ):
         raise ResponseError(f"Requested {interval} bars, got {actual}")
     timestamps = data.get("timestamp")
-    if timestamps is None or timestamps == []:
-        return []
+    if timestamps is None:
+        timestamps = []
     if not isinstance(timestamps, list):
         raise ResponseError("Expected a chart timestamp array")
-    columns = _columns(data, len(timestamps), adjust)
+    columns = _columns(data, len(timestamps), adjust) if timestamps else {}
     try:
         zone = ZoneInfo(meta.get("exchangeTimezoneName") or "UTC")
     except (ZoneInfoNotFoundError, ValueError, TypeError) as exc:
         raise ResponseError("Unknown exchange time zone") from exc
     rows = []
     for i, stamp in enumerate(timestamps):
-        timestamp = _utc(stamp)
+        timestamp = utc_seconds(stamp)
         row = {key: values[i] for key, values in columns.items()}
         if adjust:
             _adjust(row)
@@ -206,12 +268,13 @@ def chart_rows(
             )
         )
     if events and data.get("events") is not None:
-        actions = mapping(data["events"], "events")
+        source = mapping(data["events"], "events")
         _add_events(
             rows,
-            {key: actions[key] for key in events if key in actions},
+            {key: source[key] for key in events if key in source},
             zone,
             interval,
+            actions,
         )
     return rows
 
@@ -224,7 +287,9 @@ def _action(kind: str, event: dict) -> float | int | None:
     return numerator / denominator if denominator else None
 
 
-def _add_events(rows: list[dict], events: dict, zone: ZoneInfo, interval: str) -> None:
+def _add_events(
+    rows: list[dict], events: dict, zone: ZoneInfo, interval: str, actions: dict | None
+) -> None:
     by_stamp = {row["timestamp"]: row for row in rows}
     by_day: dict[date, list[dict]] = defaultdict(list)
     if interval == "1d":
@@ -233,7 +298,7 @@ def _add_events(rows: list[dict], events: dict, zone: ZoneInfo, interval: str) -
     for kind, entries in events.items():
         for key, event in mapping(entries, kind).items():
             try:
-                stamp = _utc(int(key))
+                stamp = utc_seconds(int(key))
             except (ValueError, TypeError, OverflowError) as exc:
                 raise ResponseError(f"Invalid timestamp for {kind}") from exc
             value = _action(kind, mapping(event, kind))
@@ -244,9 +309,23 @@ def _add_events(rows: list[dict], events: dict, zone: ZoneInfo, interval: str) -
                 if len(matches) > 1:
                     raise ResponseError(f"Ambiguous daily bar for {kind}")
                 row = matches[0] if matches else None
+            if actions is not None:
+                observation = dict(
+                    event,
+                    event=kind,
+                    barTimestamp=stamp,
+                    barDate=row["date"] if row is not None else None,
+                    timestamp=utc_seconds(event["date"])
+                    if event.get("date") is not None
+                    else None,
+                )
+                if actions.setdefault((kind, key), observation) != observation:
+                    raise ResponseError(f"Conflicting {kind} event")
             if row is not None:
                 if kind in row:
-                    raise ResponseError(f"Multiple {kind} for {row['timestamp']}")
+                    # A single scalar cannot represent multiple source events.
+                    row[kind] = None
+                    continue
                 row[kind] = value
 
 

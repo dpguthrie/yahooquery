@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  workflow_run:
+    workflows: [Publish]
+    types: [completed]
 
 permissions:
   contents: read
@@ -14,7 +17,11 @@ concurrency:
 
 jobs:
   build:
-    if: github.ref == 'refs/heads/main'
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
+    outputs:
+      released: ${{ steps.version.outputs.released }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -27,6 +34,14 @@ jobs:
         with:
           version: "0.14.0"
           python-version: "3.12"
+      - id: version
+        run: |
+          version=$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
+          if git merge-base --is-ancestor "v$version" HEAD 2>/dev/null; then
+            echo "released=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Waiting for v$version before updating Pages"
+          fi
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d  # v6.0.0
       - run: uv run --locked --extra dev python docs/build.py
       - run: |
@@ -35,16 +50,21 @@ jobs:
           test -s docs/site/guide/ticker/historical/index.html
           test -s docs/site/llms.txt
           test -s docs/site/3.0/llms-full.txt
-          test -s docs/site/3.0/api.md
           test -s docs/site/3.0/api/history.md
-          test -s docs/site/3.0/api/history/index.html
-          cmp docs/docs/guide/migration.md docs/site/3.0/guide/migration.md
+          test ! -e docs/site/3.0/api/screen.md
+          latest=$(jq -r '.[0].version' docs/site/versions.json)
+          test -s "docs/site/$latest/llms-full.txt"
+          test -s "docs/site/$latest/api.md"
+          test -s "docs/site/$latest/api/history/index.html"
+          test -s "docs/site/$latest/api/screen.md"
+          cmp docs/docs/guide/migration.md "docs/site/$latest/guide/migration.md"
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf  # v5.0.1
         with:
           path: docs/site
 
   deploy:
     needs: build
+    if: needs.build.outputs.released == 'true'
     runs-on: ubuntu-latest
     permissions:
       pages: write
