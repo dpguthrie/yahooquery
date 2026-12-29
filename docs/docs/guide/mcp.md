@@ -126,3 +126,87 @@ The server returns the same JSON object in structured content and a text block f
 If a tool reports `isError`, read the text for guidance. Correct invalid inputs or reduce the number of symbols, metrics, days or matches. Results exceeding 100 rows or 32 KiB of compact JSON fail without truncation. Wait after a rate limit. Empty results can be valid.
 
 One `yq.AsyncClient` serves the process until shutdown. Set [client environment variables](configuration.md#environment-variables) in the host before launch. Requests share concurrency, pacing and retry limits. Keep credentials out of prompts and configuration examples.
+
+## Extend the server in your application
+
+The command-line server still exposes the default tools. To customize them
+without forking the package, create your own server in a Python launcher. Supply
+a tool mapping containing the tools you want to expose, including any new
+`Request` subclasses or replacements.
+
+```python
+import asyncio
+
+from pydantic import Field
+
+from yahooquery.mcp.server import create_server, serve
+from yahooquery.mcp.tools import TOOLS, Quotes, Symbol
+
+
+class SingleQuote(Quotes):
+    """Get a quote for exactly one listing."""
+
+    symbols: list[Symbol] = Field(min_length=1, max_length=1)
+
+
+server = create_server(tools={**TOOLS, "get_single_quote": SingleQuote})
+asyncio.run(serve(server))
+```
+
+Use the launcher as your MCP host's command, for example
+`/path/to/python /path/to/launcher.py`. To replace an existing tool, use its
+existing name in the mapping. To expose only selected tools, pass just those
+entries. Each server has its own registry and one client per lifespan. Custom
+tools must be trusted, read-only Python code: the server's annotations describe
+that contract but do not sandbox extensions.
+
+A custom `Request` declares input fields, an `output` model
+(`Output[YourRecord]`), and an async `fetch(client)` returning a
+`yq.Result`. Override `project(result, meta)` for custom result projection.
+The server applies the same validation, error handling and output limits as the
+built-in tools.
+
+## Observe tool usage
+
+An application can pass its own client factory (for example, an
+`AsyncClient` with [HTTP event hooks](observability.md)) and an optional
+async tool observation callback. No observations are exported by default.
+
+```python
+import asyncio
+import logging
+
+from yahooquery.mcp.server import ToolObservation, create_server, serve
+
+logger = logging.getLogger(__name__)
+
+
+async def observe(event: ToolObservation) -> None:
+    logger.info("%s %s %.3fs", event.tool, event.outcome, event.elapsed)
+
+
+logging.basicConfig(level=logging.INFO)
+asyncio.run(serve(create_server(on_tool_call=observe)))
+```
+
+The callback receives the tool name, elapsed seconds, outcome
+(`success`, `partial`, `empty`, or `error`) and optional intent.
+It does not receive raw arguments, results, credentials or transport exception
+details. When a callback is configured, tool schemas advertise an optional
+`telemetry` argument of the form
+`{"intent": "Compare recent closing prices"}`. This is validated, stripped
+before the tool runs and never forwarded to Yahoo. Without a callback it is not
+advertised or accepted. Treat intent as untrusted user-derived text; only supply
+it with appropriate consent, and exclude it from logs unless you have reviewed
+the privacy implications. The launcher controls what is stored or forwarded.
+
+Callbacks are awaited after a completed, recognized tool call. Keep them fast
+and handle any export timeouts in your application. A callback exception does
+not change the tool result. Malformed telemetry, unknown tools and cancelled
+calls do not produce observations.
+
+For task-level quality, the host agent is the right place to record the user's
+goal, whether the final answer was correct and any user-approved feedback.
+Tool observations alone cannot tell you whether the user's overall task
+succeeded. Use repeatable tasks with known expected results to compare changes
+to your own tool set before promoting them.
