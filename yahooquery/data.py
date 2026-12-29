@@ -11,7 +11,7 @@ from typing import Union
 from urllib.parse import quote
 
 from .constants import MODULES_DICT
-from .transport import ResponseError, records, single
+from .transport import ResponseError, mapping, records, single
 
 Date = Union[str, date, int]
 Names = Union[str, Iterable[str]]
@@ -74,13 +74,13 @@ def bounds(start: Date | None, end: Date | None) -> tuple[int, int]:
     return first, last
 
 
-def _unwrap(value, dates, key=None):
+def unwrap(value, dates=(), key=None):
     if isinstance(value, list):
-        return [_unwrap(item, dates, key) for item in value]
+        return [unwrap(item, dates, key) for item in value]
     if isinstance(value, dict):
         if "raw" in value:
-            return _unwrap(value["raw"], dates, key)
-        return {k: _unwrap(v, dates, k) for k, v in value.items()}
+            return unwrap(value["raw"], dates, key)
+        return {k: unwrap(v, dates, k) for k, v in value.items()}
     if key in dates and isinstance(value, (int, float)):
         try:
             return datetime.fromtimestamp(value, tz=timezone.utc)
@@ -91,7 +91,12 @@ def _unwrap(value, dates, key=None):
 
 def summary_data(data: dict) -> dict:
     return {
-        module: _unwrap(value, MODULES_DICT.get(module, {}).get("convert_dates", ()))
+        module: unwrap(
+            value,
+            MODULES_DICT.get(
+                module.removesuffix("NonGaap").removesuffix("Gaap"), {}
+            ).get("convert_dates", ()),
+        )
         for module, value in data.items()
     }
 
@@ -148,7 +153,7 @@ def option_rows(chain: dict, symbol: str, expiration: int | None) -> list[dict]:
         for side in ("calls", "puts"):
             for contract in records(group.get(side)):
                 if "expiration" in contract and group.get("expirationDate") is not None:
-                    if _unwrap(contract["expiration"], ()) != _unwrap(
+                    if unwrap(contract["expiration"], ()) != unwrap(
                         group["expirationDate"], ()
                     ):
                         raise ResponseError("Conflicting option expiration")
@@ -159,7 +164,7 @@ def option_rows(chain: dict, symbol: str, expiration: int | None) -> list[dict]:
                         "optionType": side,
                     }
                 )
-    result = _unwrap(rows, {"expiration", "lastTradeDate"})
+    result = unwrap(rows, {"expiration", "lastTradeDate"})
     for row in result:
         validate_fields(row, OPTION_SCHEMA)
         if (
@@ -272,3 +277,70 @@ def exchange_rows(text: str) -> list[dict]:
                 raise ResponseError("Unexpected exchange table width")
             return [dict(zip(rows[0], row)) for row in rows[1:]]
     raise ResponseError("Exchange table missing")
+
+
+def utc_seconds(stamp: int) -> datetime:
+    if type(stamp) is not int:
+        raise ResponseError("Expected integer Unix seconds")
+    try:
+        return datetime.fromtimestamp(stamp, timezone.utc)
+    except (OverflowError, OSError, ValueError) as exc:
+        raise ResponseError("Invalid Unix timestamp") from exc
+
+
+def share_rows(symbol: str, data: dict) -> list[dict]:
+    meta = mapping(data.get("meta"), "shares metadata")
+    if meta.get("symbol") != [symbol] or meta.get("type") != ["shares_out"]:
+        raise ResponseError("Unexpected share series")
+    times, values = data.get("timestamp", []), data.get("shares_out", [])
+    if (
+        not isinstance(times, list)
+        or not isinstance(values, list)
+        or len(times) != len(values)
+    ):
+        raise ResponseError("Share timestamps and counts disagree")
+    rows = []
+    for i, count in enumerate(values):
+        if count is not None and (type(count) is not int or count < 0):
+            raise ResponseError("Invalid share count")
+        rows.append(
+            {"observation": i, "timestamp": utc_seconds(times[i]), "shares_out": count}
+        )
+    return rows
+
+
+def future_rows(symbol: str, chain: dict) -> list[dict]:
+    contracts = chain.get("futures")
+    details = mapping(chain.get("futuresChainDetails", {}), "contract details")
+    if (
+        not isinstance(contracts, list)
+        or not all(isinstance(c, str) and c for c in contracts)
+        or details.keys() - set(contracts)
+    ):
+        raise ResponseError("Unexpected futures chain")
+    rows = []
+    for contract in contracts:
+        row = mapping(details.get(contract, {}), "contract")
+        check_symbol(symbol, row, "headSymbolAsString")
+        check_symbol(contract, row)
+        if row.get("expireDate") is not None:
+            expiry = utc_seconds(row["expireDate"])
+            if (
+                row.get("expireIsoDate")
+                and expiry.isoformat().replace("+00:00", "Z") != row["expireIsoDate"]
+            ):
+                raise ResponseError("Inconsistent futures expiry")
+        rows.append({**row, "symbol": symbol, "contractSymbol": contract})
+    return rows
+
+
+def isin_names(values: Names) -> list[str]:
+    result = symbol_names(values)
+    for value in result:
+        if not re.fullmatch("[A-Z]{2}[A-Z0-9]{9}[0-9]", value):
+            raise ValueError("Expected a 12-character ISIN")
+        digits = "".join(str(int(c, 36)) for c in value)
+        doubled = (int(c) * (1 + i % 2) for i, c in enumerate(reversed(digits)))
+        if sum(x // 10 + x % 10 for x in doubled) % 10:
+            raise ValueError("Invalid ISIN check digit")
+    return result

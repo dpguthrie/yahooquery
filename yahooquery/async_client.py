@@ -2,17 +2,25 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
-from datetime import date
+from datetime import date, datetime
 from functools import partial
-from typing import Literal, TypeVar
+from typing import Literal, TypeVar, get_args
 
 from curl_cffi import requests
 
 from . import async_endpoints
 from ._concurrency import AsyncFetch, AsyncScheduler
 from .async_transport import AsyncTransport
-from .constants import CORPORATE_EVENTS, MODULES_DICT, Interval, Period
+from .constants import (
+    CORPORATE_EVENTS,
+    COUNTRIES,
+    MODULES_DICT,
+    VIZ_CONFIG,
+    Interval,
+    Period,
+)
 from .data import (
     NEWS_SCHEMA,
     OPTION_SCHEMA,
@@ -20,11 +28,20 @@ from .data import (
     Names,
     bounds,
     epoch,
+    isin_names,
     names,
     observation,
     symbol_names,
 )
-from .discovery import check_page
+from .discovery import (
+    LookupType,
+    Market,
+    ScreenType,
+    SortField,
+    check_page,
+    profile_keys,
+    screen_query,
+)
 from .financials import SCHEMA as FINANCIAL_SCHEMA
 from .financials import (
     FinancialLayout,
@@ -37,6 +54,7 @@ from .financials import (
 from .history import (
     ALL_EVENTS,
     BAR_SCHEMA,
+    Chart,
     Events,
     HistoryResult,
     select_events,
@@ -45,6 +63,7 @@ from .history import (
 from .quotes import QUOTE_SCHEMA, Batch
 from .result import Result, WideLayout, keyed_result
 from .transport import (
+    ResponseError,
     SessionError,
     YahooError,
     single,
@@ -53,6 +72,17 @@ from .transport import (
 T = TypeVar("T")
 # Bound URI size and the number of symbols affected by one failed request.
 BATCH_SIZE = 100
+
+
+Basis = Literal["gaap", "non_gaap"]
+
+
+def _basis(module: str, basis: Basis | None) -> str:
+    if basis is None:
+        return module
+    if basis not in get_args(Basis):
+        raise ValueError("Expected gaap or non_gaap")
+    return module + ("Gaap" if basis == "gaap" else "NonGaap")
 
 
 class AsyncClient:
@@ -171,13 +201,20 @@ class AsyncClient:
         )
 
     async def _module(
-        self, symbols: Names, module: str, section: str | None = None
+        self,
+        symbols: Names,
+        module: str,
+        section: str | None = None,
+        *,
+        require_section: bool = False,
     ) -> Result[dict]:
         section = section or MODULES_DICT[module].get("filter")
 
         async def fetch(symbol: str):
             modules = await async_endpoints.summary(self._http, symbol, [module], False)
             value = single(modules[module])
+            if require_section and not isinstance(value.get(section), list):
+                raise ResponseError(f"Missing {module}.{section}")
             return value.get(section) if section else value
 
         return await self._collect(symbols, fetch)
@@ -200,11 +237,25 @@ class AsyncClient:
     async def earnings(self, symbols: Names) -> Result[dict]:
         return await self._module(symbols, "earnings")
 
-    async def earning_history(self, symbols: Names) -> Result[dict]:
-        return await self._module(symbols, "earningsHistory")
+    async def earning_history(
+        self, symbols: Names, *, basis: Basis | None = None
+    ) -> Result[dict]:
+        return await self._module(
+            symbols,
+            _basis("earningsHistory", basis),
+            "history",
+            require_section=basis is not None,
+        )
 
-    async def earnings_trend(self, symbols: Names) -> Result[dict]:
-        return await self._module(symbols, "earningsTrend", "trend")
+    async def earnings_trend(
+        self, symbols: Names, *, basis: Basis | None = None
+    ) -> Result[dict]:
+        return await self._module(
+            symbols,
+            _basis("earningsTrend", basis),
+            "trend",
+            require_section=basis is not None,
+        )
 
     async def esg_scores(self, symbols: Names) -> Result[dict]:
         return await self._module(symbols, "esgScores")
@@ -310,7 +361,7 @@ class AsyncClient:
         selected = select_events(events)
         ranges = list(windows(period, interval, start, end))
 
-        async def fetch(symbol: str) -> list[dict]:
+        async def fetch(symbol: str) -> Chart:
             return await async_endpoints.history(
                 self._http, symbol, ranges, interval, prepost, adjust, selected
             )
@@ -321,8 +372,8 @@ class AsyncClient:
                 del schema[name]
         if adjust:
             del schema["adjclose"]
-        result = await self._collect(symbols, fetch, schema=schema)
-        return HistoryResult(result, interval)
+        result = await self._collect(symbols, fetch)
+        return HistoryResult._from_charts(result, interval, schema)
 
     async def dividends(
         self, symbols: Names, *, start: Date, end: Date | None = None
@@ -330,11 +381,11 @@ class AsyncClient:
         history = await self.history(symbols, start=start, end=end, events="dividends")
         data = {
             key: [
-                {"date": r["date"], "dividends": r["dividends"]}
-                for r in rows
-                if r.get("dividends") is not None
+                {"date": r["barDate"], "dividends": r["amount"]}
+                for r in sorted(rows, key=lambda event: event["barDate"] or date.max)
+                if r["barDate"] is not None
             ]
-            for key, rows in history.data.items()
+            for key, rows in history.actions().data.items()
         }
         return Result(
             data, history.errors, "symbol", {"date": date, "dividends": float}
@@ -349,6 +400,30 @@ class AsyncClient:
             symbols,
             lambda symbol: async_endpoints.options(self._http, symbol, expiry),
             schema=OPTION_SCHEMA,
+        )
+
+    async def option_expirations(self, symbols: Names) -> Result[dict[str, list[dict]]]:
+        return await self._collect(
+            symbols,
+            partial(async_endpoints.expirations, self._http),
+            schema={"expiration": datetime},
+        )
+
+    async def futures_chain(self, symbols: Names) -> Result[dict[str, list[dict]]]:
+        return await self._collect(
+            symbols,
+            partial(async_endpoints.futures, self._http),
+            schema={"contractSymbol": str, "expireDate": int},
+        )
+
+    async def shares_outstanding(
+        self, symbols: Names, *, start: Date, end: Date | None = None
+    ) -> Result[dict[str, list[dict]]]:
+        period = bounds(start, end)
+        return await self._collect(
+            symbols,
+            lambda symbol: async_endpoints.shares(self._http, symbol, period),
+            schema={"observation": int, "timestamp": datetime, "shares_out": int},
         )
 
     async def financials(
@@ -498,6 +573,37 @@ class AsyncClient:
             schema={"metric": str, "sourceDate": date},
         )
 
+    async def screen(
+        self,
+        criteria: tuple,
+        *,
+        asset_type: ScreenType = "equity",
+        sort_by: SortField = "ticker",
+        descending: bool = True,
+        limit: int = 25,
+        offset: int = 0,
+    ) -> Result[list[dict]]:
+        """Rank matches for one custom screen. Use screeners for saved screens."""
+        check_page(limit, offset)
+        if (
+            asset_type not in get_args(ScreenType)
+            or sort_by not in get_args(SortField)
+            or type(descending) is not bool
+        ):
+            raise ValueError("Invalid screen settings")
+        config = dict(
+            quoteType=asset_type.upper(),
+            sortField=sort_by,
+            sortType="DESC" if descending else "ASC",
+            userId="",
+            userIdType="guid",
+            query=screen_query(criteria),
+        )
+        return Result(
+            await async_endpoints.custom_screen(self._http, config, limit, offset),
+            _schema={"rank": int, "symbol": str, "quoteType": str},
+        )
+
     async def screeners(
         self, screens: Names, *, limit: int = 25, offset: int = 0
     ) -> Result[dict[str, list[dict]]]:
@@ -583,45 +689,155 @@ class AsyncClient:
 
     async def calendar(
         self,
-        kind: Literal["earnings", "splits", "ipo"],
+        kind: Literal["earnings", "splits", "ipo", "economic"],
         *,
         start: Date,
         end: Date,
+        symbols: Names | None = None,
+        country_code: str | None = None,
         limit: int = 100,
         offset: int = 0,
     ) -> Result[list[dict]]:
-        """Market events for earnings, splits or IPOs."""
-        if kind not in {"earnings", "splits", "ipo"}:
-            raise ValueError("Expected earnings, splits or ipo")
+        """Company events or global economic releases within whole UTC days."""
+        if kind not in {"earnings", "splits", "ipo", "economic"}:
+            raise ValueError("Expected earnings, splits, ipo or economic")
+        filters: dict[str, Names | None] = {}
+        if symbols is not None and kind != "earnings":
+            raise ValueError("symbols requires earnings")
+        if kind == "earnings":
+            filters["eventtype"] = ["EAD", "ERA"]
+            if symbols is None:
+                filters["region"] = self._http.locale["region"].lower()
+            else:
+                filters["ticker"] = symbol_names(symbols)
+        if country_code is not None:
+            if (
+                kind != "economic"
+                or not isinstance(country_code, str)
+                or not re.fullmatch("[a-zA-Z]{2}", country_code)
+            ):
+                raise ValueError("Expected a two-letter economic country code")
+            filters["country_code"] = country_code.upper()
+        rows = await async_endpoints.visualization(
+            self._http,
+            kind,
+            limit=limit,
+            offset=offset,
+            filters=filters,
+            start=start,
+            end=end,
+            premium=False,
+        )
+        for field in ("ticker", "country_code"):
+            expected = filters.get(field)
+            if expected is not None:
+                allowed = {expected} if isinstance(expected, str) else set(expected)
+                if any(str(row.get(field, "")).upper() not in allowed for row in rows):
+                    raise ResponseError(f"Calendar returned an unexpected {field}")
         return Result(
-            await async_endpoints.visualization(
-                self._http,
-                kind,
-                limit=limit,
-                offset=offset,
-                filters={
-                    "region": self._http.locale["region"].lower(),
-                    "eventtype": ["EAD", "ERA"],
-                }
-                if kind == "earnings"
-                else {},
-                start=start,
-                end=end,
-                premium=False,
+            rows,
+            _schema={field: str for field in VIZ_CONFIG["economic"]["includeFields"]}
+            if kind == "economic"
+            else {"ticker": str, "startdatetime": str, "companyshortname": str},
+        )
+
+    async def sectors(self, keys: Names) -> Result[dict[str, dict]]:
+        """Fetch sector profiles by Yahoo key, including companies and funds."""
+        return await self._collect(
+            keys,
+            partial(async_endpoints.profile, self._http, "sectors"),
+            key="sectorKey",
+            normalize=profile_keys,
+        )
+
+    async def industries(self, keys: Names) -> Result[dict[str, dict]]:
+        """Fetch industry profiles by Yahoo key, including growth leaders."""
+        return await self._collect(
+            keys,
+            partial(async_endpoints.profile, self._http, "industries"),
+            key="industryKey",
+            normalize=profile_keys,
+        )
+
+    async def analyst_ratings(
+        self, symbols: Names, *, limit: int = 25, offset: int = 0
+    ) -> Result[dict[str, list[dict]]]:
+        """Current firm ratings per symbol, ranked by Yahoo's overall score."""
+        check_page(limit, offset)
+        return await self._collect(
+            symbols,
+            lambda symbol: async_endpoints.analyst_ratings(
+                self._http, symbol, limit, offset
             ),
-            _schema={"ticker": str, "startdatetime": str, "companyshortname": str},
+            schema={
+                "rank": int,
+                "analyst": str,
+                "fin_score": float,
+                "rating_current": str,
+            },
+        )
+
+    async def lookup(
+        self,
+        query: str,
+        *,
+        asset_type: LookupType = "all",
+        limit: int = 25,
+        offset: int = 0,
+    ) -> Result[list[dict]]:
+        """Find ranked instruments matching a name or symbol and asset type."""
+        check_page(limit, offset)
+        if not isinstance(query, str) or not query.strip():
+            raise ValueError("Enter a lookup term")
+        if asset_type not in get_args(LookupType):
+            raise ValueError("Unsupported asset type")
+        return Result(
+            await async_endpoints.lookup(
+                self._http, query.strip(), asset_type, limit, offset
+            ),
+            _schema={"symbol": str, "quoteType": str, "exchange": str, "rank": int},
+        )
+
+    async def resolve_isin(self, isins: Names) -> Result[dict[str, list[dict]]]:
+        """Return listing candidates. Always check exchange and currency."""
+        return await self._collect(
+            isins,
+            partial(async_endpoints.isin_matches, self._http),
+            key="isin",
+            normalize=isin_names,
+            schema={"symbol": str, "exchange": str, "currency": str},
         )
 
     async def search(
-        self, query: str, *, quotes_count: int = 10, news_count: int = 10
+        self,
+        query: str,
+        *,
+        quotes_count: int = 10,
+        news_count: int = 10,
+        fuzzy: bool = False,
+        research: bool = False,
     ) -> Result[dict]:
         """Use a section such as 'quotes' or 'news' for tabular output."""
-        if not query.strip() or any(
-            type(count) is not int or count < 0 for count in (quotes_count, news_count)
+        if type(fuzzy) is not bool or type(research) is not bool:
+            raise ValueError("Expected boolean search options")
+        if (
+            not isinstance(query, str)
+            or not query.strip()
+            or any(
+                type(count) is not int or count < 0
+                for count in (quotes_count, news_count)
+            )
         ):
             raise ValueError("Enter a search term and non-negative counts")
         return Result(
-            await async_endpoints.search(self._http, query, quotes_count, news_count),
+            await async_endpoints.search(
+                self._http,
+                query,
+                quotes_count,
+                news_count,
+                fuzzy=fuzzy,
+                research=research,
+            ),
             _sections={
                 "quotes": {"symbol": str, "quoteType": str, "exchange": str},
                 "news": NEWS_SCHEMA,
@@ -647,9 +863,29 @@ class AsyncClient:
             _schema={"symbol": str, "shortName": str, "longName": str},
         )
 
-    async def market_summary(self) -> Result[list[dict]]:
+    async def market_status(self, *, market: str | None = None) -> Result[list[dict]]:
+        region = self._http.locale["region"] if market is None else market
+        if region not in [c["region"] for c in COUNTRIES.values()]:
+            raise ValueError("Unknown market region")
         return Result(
-            await async_endpoints.market_summary(self._http),
+            await async_endpoints.market_status(self._http, region),
+            _schema={
+                "id": str,
+                "name": str,
+                "status": str,
+                "open": str,
+                "close": str,
+                "time": str,
+            },
+        )
+
+    async def market_summary(
+        self, *, market: Market | None = None
+    ) -> Result[list[dict]]:
+        if market is not None and market not in get_args(Market):
+            raise ValueError("Unknown market summary")
+        return Result(
+            await async_endpoints.market_summary(self._http, market),
             _schema={"symbol": str, "exchange": str, "regularMarketPrice": object},
         )
 
