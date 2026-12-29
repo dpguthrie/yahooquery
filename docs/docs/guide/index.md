@@ -1,22 +1,31 @@
-# Introduction
+# Work with a portfolio
 
-## Classes
+Create a client once and pass symbols to each method. By default, a client owns its session and reuses connections. Creating it makes no network requests. The context manager closes it after the last request.
 
-The majority of the data available through the unofficial API can be obtained through the use of three classes:
+```python
+from yahooquery import Client
 
-- [Ticker](ticker/intro.md) - Retrieve company-specific data
-- [Screener](screener.md) - Retrieve lists of stocks based on certain criteria
-- [Research](research.md) - Retrieve proprietary research reports and trade ideas (**REQUIRES YAHOO FINANCE PREMIUM SUBSCRIPTION**).
+symbols = ["AAPL", "MSFT", "NVDA", "AMZN", "GOOG"]
+with Client(workers=5) as client:
+    bars = client.history(symbols, period="1mo")
+    quotes = client.quotes(symbols)
+    apple = client.price("AAPL")
 
-Each class inherits functionality from a base class, `_YahooFinance`. As such, each class will accept the same [keyword arguments](keyword_arguments.md), which allows the user to make asynchronous requests, validate ticker symbols, retry failed requests, and much more.
+print(bars.errors)
+print(quotes.to_records(allow_partial=True))
+print(apple.data.get("AAPL"))
+```
 
-## Functions
+## Choose symbols
 
-The functions below allow for additional data retrieval:
+Pass a string, comma- or space-separated names, or an iterable of strings. The client trims whitespace, uppercases symbols and removes duplicates in first-seen order. A single input still uses a symbol key. For example, `apple.data["AAPL"]` contains one price module.
 
-- [currency_converter](misc.md#currency_converter) - Retrieve current / historical conversion rate between two currencies
-- [get_currencies](misc.md#get_currencies) - Retrieve list of currencies
-- [get_exchanges](misc.md#get_exchanges) - Retrieve list of exchanges
-- [get_market_summary](misc.md#get_market_summary) - Retrieve summary data relevant to a country
-- [get_trending](misc.md#get_trending) - Retrieve trending securities relevant to a country
-- [search](misc.md#search) - Query Yahoo Finance for anything
+Use `client.validate(symbols)` when you need to distinguish an invalid symbol from an empty result. A row with `valid=False` is a successful answer. Check [errors](../errors.md) for omitted symbols.
+
+## Limit simultaneous requests
+
+`quotes()` and `validate()` can send multiple symbols in a single request. History fetches each symbol separately. With five workers, all five history requests can start together. The default is four, so a fifth request waits for any worker to finish. Set `workers=1` to run sequentially. More concurrency can trigger Yahoo rate limits.
+
+The synchronous client reuses worker threads across calls and blocks the caller until results are ready. For asyncio applications, [use AsyncClient](async.md).
+
+See [client configuration](configuration.md) for timeouts, retries, locales and session ownership.

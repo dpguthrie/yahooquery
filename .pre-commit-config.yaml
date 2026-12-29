@@ -1,40 +1,22 @@
-default_stages: [push]
-default_language_version:
-  python: python3.9
+default_stages: [pre-push]
 repos:
-- repo: local
-  hooks:
-- repo: https://github.com/astral-sh/ruff-pre-commit
-  rev: v0.11.9
-  hooks:
-    - id: ruff
-    - id: ruff-format
-- repo: https://github.com/pre-commit/pre-commit-hooks
-  rev: v2.1.0
-  hooks:
-  - id: trailing-whitespace
-    stages: [commit,push]
-  - id: check-added-large-files
-  - id: check-ast
-    stages: [commit,push]
-  - id: check-case-conflict
-  - id: check-byte-order-marker
-  - id: check-executables-have-shebangs
-  - id: check-docstring-first
-    stages: [commit,push]
-  - id: check-json
-  - id: check-merge-conflict
-    stages: [commit,push]
-  - id: check-symlinks
-  - id: check-vcs-permalinks
-  - id: check-xml
-  - id: check-yaml
-  - id: debug-statements
-  - id: detect-private-key
-  - id: flake8
-    stages: [commit,push]
-  - id: forbid-new-submodules
-  - id: no-commit-to-branch
-    stages: [commit,push]
-    args:
-    - --branch=main
+  - repo: local
+    hooks:
+      - id: lint
+        name: Ruff lint and format
+        entry: make lint
+        language: system
+        pass_filenames: false
+        types_or: [python, pyi]
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-added-large-files
+      - id: check-case-conflict
+      - id: check-merge-conflict
+      - id: check-yaml
+        args: [--unsafe]
+      - id: debug-statements
+      - id: detect-private-key
+      - id: no-commit-to-branch
+        args: [--branch=main]

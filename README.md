@@ -1,103 +1,118 @@
-<p align="center">
-    <a href="#"><img src="docs/docs/img/full.png"></a>
-</p>
-<p align="center">
-    <em>Python wrapper for an unofficial Yahoo Finance API</em>
-</p>
-<p align="center">
-    <a href="https://codecov.io/gh/dpguthrie/yahooquery" target="_blank">
-        <img src="https://img.shields.io/codecov/c/github/dpguthrie/yahooquery" alt="Coverage">
-    </a>
-    <a href="https://pypi.org/project/yahooquery" target="_blank">
-        <img src="https://badge.fury.io/py/yahooquery.svg" alt="Package version">
-    </a>
-    <a href="https://pepy.tech/project/yahooquery" target="_blank">
-        <img src="https://pepy.tech/badge/yahooquery" alt="Downloads">
-    </a>
-</p>
+# yahooquery 3.0.0
 
----
+Version 3 changes the public API. See the [migration guide](https://dpguthrie.github.io/yahooquery/3.0/guide/migration/) before upgrading from 2.x.
 
-**Documentation**: <a target="_blank" href="https://yahooquery.dpguthrie.com">https://yahooquery.dpguthrie.com</a>
-
-**Interactive Demo**: <a target="_blank" href="https://yahooquery.streamlit.app/">https://yahooquery.streamlit.app/</a>
-
-**Source Code**: <a target="_blank" href="https://github.com/dpguthrie/yahooquery">https://github.com/dpguthrie/yahooquery</a>
-
-**Blog Post**: <a target="_blank" href="https://towardsdatascience.com/the-unofficial-yahoo-finance-api-32dcf5d53df">https://towardsdatascience.com/the-unofficial-yahoo-finance-api-32dcf5d53df</a>
-
----
-
-## Overview
-
-Yahooquery is a python interface to unofficial Yahoo Finance API endpoints. The package allows a user to retrieve nearly all the data visible via the Yahoo Finance front-end.
-
-Some features of yahooquery:
-
-- **Fast**: Data is retrieved through API endpoints instead of web scraping. Additionally, asynchronous requests can be utilized with simple configuration
-- **Simple**: Data for multiple symbols can be retrieved with simple one-liners
-- **User-friendly**: Pandas Dataframes are utilized where appropriate
-- **Premium**: Yahoo Finance premium subscribers are able to retrieve data available through their subscription
-
-## Requirements
-
-Python 3.9+ - **Versions on or after 2.4.0 require python 3.9+**
-
-- [Pandas](https://pandas.pydata.org) - Fast, powerful, flexible and easy to use open source data analysis and manipulation tool
-- [Requests](https://requests.readthedocs.io/en/master/) - The elegant and simple HTTP library for Python, built for human beings.
-- [Requests-Futures](https://github.com/ross/requests-futures) - Asynchronous Python HTTP Requests for Humans
-
-### Yahoo Finance Premium Subscribers
-
-- [Selenium](https://www.selenium.dev/selenium/docs/api/py/) - Web browser automation
-
-  Selenium is only utilized to login to Yahoo, which is done when the user passes certain keyword arguments. Logging into Yahoo enables users who are subscribers to Yahoo Finance Premium to retrieve data only accessible to premium subscribers.
+Retrieve quotes, price history, financial statements, options, screeners and research through Yahoo Finance's unofficial endpoints. Use the same methods for one symbol or a portfolio.
 
 ## Installation
 
-If you're a Yahoo Finance premium subscriber and would like to retrieve data available through your subscription, do the following:
+Choose the base package or add the DataFrame libraries you use.
 
-```bash
-pip install yahooquery[premium]
+```sh
+python -m pip install yahooquery
+python -m pip install 'yahooquery[pandas]'
+python -m pip install 'yahooquery[polars]'
+python -m pip install 'yahooquery[pandas,polars]'
 ```
 
-Otherwise, omit the premium argument:
+Python 3.9 or newer is required. The base package returns Python data without a DataFrame dependency.
 
-```bash
-pip install yahooquery
-```
-
-You can also install with uv if you have that installed:
-```bash
-uv pip install yahooquery
-```
-
-## Example
-
-The majority of the data available through the unofficial Yahoo Finance API is related to a company, which is represented in yahooquery as a `Ticker`. You can instantiate the `Ticker` class by passing the company's ticker symbol. For instance, to get data for Apple, Inc., pass `aapl` as the first argument to the `Ticker` class:
+## Quick start
 
 ```python
-from yahooquery import Ticker
+from yahooquery import Client
 
-aapl = Ticker('aapl')
+with Client() as client:
+    result = client.history(["AAPL", "MSFT"], period="1mo")
 
-aapl.summary_detail
+if result.errors:
+    print(result.errors)
+else:
+    print(result.data["AAPL"][:2])
 ```
 
-## Multiple Symbol Example
-
-The `Ticker` class also makes it easy to retrieve data for a list of symbols with the same API. Simply pass a list of symbols as the argument to the `Ticker` class.
+With the corresponding extras installed, convert the same result locally even after the session closes.
 
 ```python
-from yahooquery import Ticker
-
-symbols = ['fb', 'aapl', 'amzn', 'nflx', 'goog']
-
-faang = Ticker(symbols)
-
-faang.summary_detail
+prices = result.to_pandas()
+bars = result.to_polars()
 ```
 
-## License
+With the Polars extra installed, you can also chain calls directly.
 
-This project is licensed under the terms of the MIT license.
+```python
+with Client() as client:
+    df = client.history(["AAPL", "MSFT"]).to_polars()
+    prices = client.price(["AAPL", "MSFT"]).to_polars()
+    income = client.income_statement(["AAPL", "MSFT"], metrics=["TotalRevenue", "BasicEPS"])
+    wide = income.to_polars(layout="wide")
+```
+
+History includes dividends, splits and capital gains by default. Use `events=None` for prices only or `events=["dividends", "splits"]` to select specific events.
+
+Conversion raises if any symbol failed. Inspect `result.errors` and pass `allow_partial=True` to use only successful results. A table has ordinary symbol and date columns.
+
+Both clients retry temporary failures up to twice and coordinate rate-limit waits. Set `retries=0` to disable transient retries. See [failures and retries](https://dpguthrie.github.io/yahooquery/3.0/errors/#retry-behavior) for details.
+
+## Intraday trade dates
+
+On Python 3.10+, install `python -m pip install 'yahooquery[calendars]'` to use [pandas_market_calendars](https://pandas-market-calendars.readthedocs.io/en/latest/). The extra brings in pandas. Select a calendar for a group of symbols that share trading hours.
+
+```python
+with Client() as client:
+    bars = client.history(["ES=F", "NQ=F"], period="5d", interval="1h")
+
+labeled = bars.with_trade_dates("CME Globex Equity", trade_calendar="CME_TradeDate")
+df = labeled.to_pandas()
+```
+
+The new result keeps `timestamp` and `date` and adds `tradeDate`. See [calendar selection and holiday sessions](https://dpguthrie.github.io/yahooquery/3.0/dates/#intraday-trade-dates).
+
+## Async applications
+
+Use `AsyncClient` in an asyncio application. Each data method returns the same `Result` after you await it. One call can fetch multiple symbols concurrently.
+
+```python
+import asyncio
+from yahooquery import AsyncClient
+
+
+async def main():
+    symbols = ["AAPL", "MSFT", "AMZN", "GOOG", "JPM"]
+    async with AsyncClient(workers=5) as client:
+        bars = await client.history(symbols, period="1mo")
+        prices, income = await asyncio.gather(
+            client.price(symbols),
+            client.income_statement(symbols, metrics=["TotalRevenue", "BasicEPS"]),
+        )
+    print(bars.to_records()[:2])
+    print(prices.to_records()[:2])
+    print(income.to_records(layout="wide")[:2])
+
+
+asyncio.run(main())
+```
+
+In a notebook with a running event loop, use `await main()` in place of `asyncio.run(main())`. DataFrame conversion stays local and synchronous, for example `df = (await client.history(symbols)).to_polars()` inside the context.
+
+## Documentation
+
+- [Working with a portfolio](https://dpguthrie.github.io/yahooquery/3.0/guide/)
+- [Migration from Ticker, Screener and Research](https://dpguthrie.github.io/yahooquery/3.0/guide/migration/)
+- [Performance comparison with 2.4.1](https://dpguthrie.github.io/yahooquery/3.0/benchmarks/)
+- [GitHub Pages documentation](https://dpguthrie.github.io/yahooquery/)
+
+The versioned site keeps the 2.x archive and 3.0 guide separate. Each version has a Markdown index at `llms.txt` and a combined guide at `llms-full.txt`. The 3.0 API reference is generated from the package.
+
+Yahoo can change these endpoints or restrict content. Subscriber calls require an authorized session. Review the [MIT license](https://github.com/dpguthrie/yahooquery/blob/main/LICENSE.txt) for this package.
+
+## Development
+
+```sh
+uv sync --all-extras
+uv run --no-sync pytest -W error
+uv run --no-sync ruff check
+uv run --no-sync python docs/build.py
+```
+
+The default tests use offline fixtures. Run `YAHOOQUERY_LIVE=1 uv run --no-sync pytest tests/test_live.py` to make public Yahoo requests.

@@ -16,5 +16,5 @@ indent_style = tab
 [*.md]
 trim_trailing_whitespace = false
 
-[*.{yml,toml,yaml}]
+[*.{yml,yaml}]
 indent_size = 2

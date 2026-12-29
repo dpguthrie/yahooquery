@@ -1,53 +1,61 @@
 [project]
 name = "yahooquery"
-version = "2.4.1"
+version = "3.0.0"
 description = "Python wrapper for an unofficial Yahoo Finance API"
 authors = [
     {name = "Doug Guthrie", email = "douglas.p.guthrie@gmail.com"}
 ]
-documentation = "https://yahooquery.dpguthrie.com"
 keywords = ["python", "API", "finance", "stocks", "Yahoo Finance"]
 license = {text = "MIT"}
 readme = "README.md"
 requires-python = ">=3.9,<4.0"
 dependencies = [
     "curl-cffi>=0.10.0",
-    "pandas>=2.2.0",
-    "requests-futures>=1.0.1",
-    "tqdm>=4.65.0",
-    "lxml>=4.9.3",
-    "beautifulsoup4>=4.12.2",
+    "tzdata>=2024.1",
+    "lxml>=6.1.0",
 ]
 
+[project.urls]
+Documentation = "https://dpguthrie.github.io/yahooquery/3.0/"
+Source = "https://github.com/dpguthrie/yahooquery"
+
 [project.optional-dependencies]
-premium = ["selenium>=4.32.0"]
+pandas = ["pandas>=2.2"]
+polars = ["polars>=1.0"]
+calendars = ["pandas-market-calendars>=5.7.3; python_version >= '3.10'"]
 dev = [
+    "mypy>=1.15",
     "pytest>=8.3.0",
     "ruff>=0.11.0",
     "pytest-cov>=6.1.0",
-    "pre-commit>=4.2.0",
-    "mkdocs-material>=9.6.0",
+    "mkdocs-material>=9.7.7; python_version >= '3.12'",
+    "unasync==0.6.0",
 ]
 
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
+[tool.hatch.build.targets.sdist]
+include = [
+    "/yahooquery", "/tests", "/tools", "/examples", "/docs/docs",
+    "/docs/mkdocs.yml", "/docs/hooks.py", "/docs/reference.yml",
+    "/docs/build.py", "/docs/overrides", "/Makefile", "/CONTRIBUTING.md",
+    "/CHANGELOG.rst", "/uv.lock",
+]
+
 [tool.ruff]
 line-length = 88
 target-version = "py39"
-select = ["E", "F", "I", "N", "W", "B", "UP", "PL", "RUF"]
-ignore = []
 
-[tool.ruff.isort]
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "W", "B", "UP", "PL", "RUF"]
+
+[tool.ruff.lint.pylint]
+max-args = 8
+
+[tool.ruff.lint.isort]
 known-first-party = ["yahooquery"]
-import-heading-firstparty = "first party"
-import-heading-future = "future"
-import-heading-local = "local"
-import-heading-stdlib = "stdlib"
-import-heading-thirdparty = "third party"
-multi-line-output = 3
-include-trailing-comma = true
-force-grid-wrap = 0
-use-parentheses = true
-line-length = 88
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*.py" = ["PLR2004"]
