@@ -100,7 +100,11 @@ def test_series_shortcuts(session, method, kwargs, code):
     point = {"asOfDate": "2025-03-31", "reportedValue": {"raw": 9}}
     payload = {"meta": {"symbol": ["A"], "type": [code]}, code: [point]}
     result = compare(
-        session, method, ["A"], kwargs, [envelope("timeseries", [payload])]
+        session,
+        method,
+        ["A"],
+        dict(kwargs, end="2025-04-01"),
+        [envelope("timeseries", [payload])],
     )
     assert result.to_records()[0]["reportedValue"] == 9
 
@@ -172,7 +176,7 @@ def test_series_shortcuts(session, method, kwargs, code):
         (
             "dividends",
             ["A"],
-            {"start": 0},
+            {"start": 0, "end": 86400},
             [
                 envelope(
                     "chart",
