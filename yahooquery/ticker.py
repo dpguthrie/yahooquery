@@ -1298,17 +1298,23 @@ class Ticker(_YahooFinance):
             params["period1"] = dates[i + 1]
             params["period2"] = dates[i]
             data = self._get_data("chart", params)
-            dataframes.append(
-                self._historical_data_to_dataframe(data, params, adj_timezone)
-            )
+            frame = self._historical_data_to_dataframe(data, params, adj_timezone)
+            if not frame.empty:
+                dataframes.append(frame)
+        if not dataframes:
+            return frame
         df = pd.concat(dataframes, sort=True)
         df.sort_values(by=["symbol", "date"], inplace=True)
         df.fillna(value=0, inplace=True)
         return df
 
     def _historical_data_to_dataframe(self, data, params, adj_timezone):
+        if set(data) == {"error"} and isinstance(data["error"], str):
+            raise ValueError(data["error"])
         d = {}
         for symbol in self._symbols:
+            if symbol not in data:
+                continue
             if "timestamp" in data[symbol]:
                 daily = params["interval"][-1] not in ["m", "h"]
                 d[symbol] = history_dataframe(data[symbol], daily, adj_timezone)
