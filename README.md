@@ -1,10 +1,12 @@
-# yahooquery 3.1.0
+# yahooquery 3.2.0
 
-Version 3 changes the public API. See the [migration guide](https://dpguthrie.github.io/yahooquery/3.1/guide/migration/) before upgrading from 2.x.
+Version 3 changes the public API. See the [migration guide](https://dpguthrie.github.io/yahooquery/3.2/guide/migration/) before upgrading from 2.x.
 
 Retrieve quotes, price history, financial statements, options, screeners and research through Yahoo Finance's unofficial endpoints. Use the same methods for one symbol or a portfolio.
 
-Version 3.1 adds [custom screens, economic releases and analyst ratings](https://dpguthrie.github.io/yahooquery/3.1/guide/discovery/). Use [`history.prices()` and `history.actions()`](https://dpguthrie.github.io/yahooquery/3.1/guide/history/#compare-prices-and-inspect-individual-actions) to compare prices or inspect payouts without another request.
+Version 3.2 adds [client settings and request pacing](https://dpguthrie.github.io/yahooquery/3.2/guide/configuration/) and [HTTP event hooks](https://dpguthrie.github.io/yahooquery/3.2/guide/observability/) to both clients. Python 3.9 and 3.10 users can install `yahooquery==3.1.0` and use the [3.1 guide](https://dpguthrie.github.io/yahooquery/3.1/).
+
+Version 3.1 added [custom screens, economic releases and analyst ratings](https://dpguthrie.github.io/yahooquery/3.2/guide/discovery/). Use [`history.prices()` and `history.actions()`](https://dpguthrie.github.io/yahooquery/3.2/guide/history/#compare-prices-and-inspect-individual-actions) to compare prices or inspect payouts without another request.
 
 ## Installation
 
@@ -17,7 +19,7 @@ python -m pip install 'yahooquery[polars]'
 python -m pip install 'yahooquery[pandas,polars]'
 ```
 
-Python 3.9 or newer is required. The base package returns Python data without a DataFrame dependency.
+Python 3.11 or newer is required. The base package returns Python data without a DataFrame dependency.
 
 ## Quick start
 
@@ -56,11 +58,27 @@ History includes dividends, splits and capital gains by default. Use `events=Non
 
 Conversion raises if any symbol failed. Inspect `result.errors` and pass `allow_partial=True` to use only successful results. A table has ordinary symbol and date columns.
 
-Both clients retry temporary failures up to twice and coordinate rate-limit waits. Set `retries=0` to disable transient retries. See [failures and retries](https://dpguthrie.github.io/yahooquery/3.1/errors/#retry-behavior) for details.
+Both clients retry temporary failures up to twice and coordinate rate-limit waits. Set `retries=0` to disable transient retries. See [failures and retries](https://dpguthrie.github.io/yahooquery/3.2/errors/#retry-behavior) for details.
+
+## Configure a client
+
+```python
+import yahooquery as yq
+
+
+def observe(event: yq.Event):
+    print(event.endpoint, event.status_code, event.elapsed)
+
+
+with yq.Client(max_requests_per_second=2, event_hooks={"response": [observe]}) as client:
+    result = client.history(["AAPL", "MSFT", "AMZN"])
+```
+
+Explicit arguments take precedence over `YAHOOQUERY_*` settings such as `YAHOOQUERY_TIMEOUT` and `YAHOOQUERY_WORKERS`. Use `trust_env=False` to ignore these settings and environment proxies for a client-owned session. Async clients take async callbacks.
 
 ## Intraday trade dates
 
-On Python 3.10+, install `python -m pip install 'yahooquery[calendars]'` to use [pandas_market_calendars](https://pandas-market-calendars.readthedocs.io/en/latest/). The extra brings in pandas. Select a calendar for a group of symbols that share trading hours.
+Install `python -m pip install 'yahooquery[calendars]'` to use [pandas_market_calendars](https://pandas-market-calendars.readthedocs.io/en/latest/). The extra brings in pandas. Select a calendar for a group of symbols that share trading hours.
 
 ```python
 import yahooquery as yq
@@ -72,7 +90,7 @@ labeled = bars.with_trade_dates("CME Globex Equity", trade_calendar="CME_TradeDa
 df = labeled.to_pandas()
 ```
 
-The new result keeps `timestamp` and `date` and adds `tradeDate`. See [calendar selection and holiday sessions](https://dpguthrie.github.io/yahooquery/3.1/dates/#intraday-trade-dates).
+The new result keeps `timestamp` and `date` and adds `tradeDate`. See [calendar selection and holiday sessions](https://dpguthrie.github.io/yahooquery/3.2/dates/#intraday-trade-dates).
 
 ## Async applications
 
@@ -104,13 +122,13 @@ In a notebook with a running event loop, use `await main()` in place of `asyncio
 
 ## Documentation
 
-- [Working with a portfolio](https://dpguthrie.github.io/yahooquery/3.1/guide/)
-- [Migration from Ticker, Screener and Research](https://dpguthrie.github.io/yahooquery/3.1/guide/migration/)
-- [Performance comparison with 2.4.1](https://dpguthrie.github.io/yahooquery/3.1/benchmarks/)
+- [Working with a portfolio](https://dpguthrie.github.io/yahooquery/3.2/guide/)
+- [Migration from Ticker, Screener and Research](https://dpguthrie.github.io/yahooquery/3.2/guide/migration/)
+- [Performance comparison with 2.4.1](https://dpguthrie.github.io/yahooquery/3.2/benchmarks/)
 - [GitHub Pages documentation](https://dpguthrie.github.io/yahooquery/)
 - [Read the Markdown guides on GitHub](https://github.com/dpguthrie/yahooquery/tree/main/docs/docs)
 
-The versioned site keeps the 2.x and 3.0 archives and the 3.1 guide separate. Each version has a Markdown index at `llms.txt` and a combined guide at `llms-full.txt`. The 3.1 API reference is generated from the package.
+The versioned site keeps the 2.x, 3.0 and 3.1 archives and the 3.2 guide separate. Each version has a Markdown index at `llms.txt` and a combined guide at `llms-full.txt`. The 3.2 API reference is generated from the package.
 
 Yahoo can change these endpoints or restrict content. Subscriber calls require an authorized session. Review the [MIT license](https://github.com/dpguthrie/yahooquery/blob/main/LICENSE.txt) for this package.
 

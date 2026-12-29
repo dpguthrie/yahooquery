@@ -1,6 +1,6 @@
 """Replay reported inputs without assuming the ticker still fails on Yahoo today."""
 
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -82,8 +82,8 @@ def test_pr129_141_165_sessions(client, session, ticker, zone, stamp, expected):
 def test_pr129_intraday_spring_forward(client, session):
     """#128. New York opened an hour earlier in UTC after the DST transition."""
     opens = [
-        datetime(2022, 3, 11, 14, 30, tzinfo=timezone.utc),
-        datetime(2022, 3, 14, 13, 30, tzinfo=timezone.utc),
+        datetime(2022, 3, 11, 14, 30, tzinfo=UTC),
+        datetime(2022, 3, 14, 13, 30, tzinfo=UTC),
     ]
     data = chart([int(t.timestamp()) for t in opens], close=[2, 3])
     data["meta"]["dataGranularity"] = "60m"
@@ -97,7 +97,7 @@ def test_pr129_intraday_spring_forward(client, session):
 
 def test_pr141_split_dates_and_zero_denominator(client, session):
     """#142 and #144. Preserve the AMZN split day and null invalid ratios."""
-    stamp = int(datetime(2022, 6, 6, 13, 30, tzinfo=timezone.utc).timestamp())
+    stamp = int(datetime(2022, 6, 6, 13, 30, tzinfo=UTC).timestamp())
     data = chart([stamp], close=[1])
     split = {"numerator": 20, "denominator": 1}
     data["events"] = {"splits": {str(stamp): split}}

@@ -134,7 +134,7 @@ class FinancialLayout:
                     source,
                 )
                 if key not in grouped:
-                    grouped[key] = dict(zip(WIDE_SCHEMA, key))
+                    grouped[key] = dict(zip(WIDE_SCHEMA, key, strict=False))
                 if metric in grouped[key]:
                     raise ValueError(
                         f"Duplicate {metric} for {key}. Use layout='long'."

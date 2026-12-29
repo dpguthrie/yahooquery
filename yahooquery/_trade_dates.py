@@ -10,7 +10,7 @@ def _calendar(name: str):
         from pandas_market_calendars import get_calendar
     except ImportError as exc:
         raise ImportError(
-            "Install yahooquery[calendars] on Python 3.10+ to use with_trade_dates()"
+            "Install yahooquery[calendars] to use with_trade_dates()"
         ) from exc
     try:
         return get_calendar(name)
@@ -70,5 +70,5 @@ def trade_dates(
     days = labels.date
     return {
         stamp: days[index] if index >= 0 else None
-        for stamp, index in zip(ordered, matches)
+        for stamp, index in zip(ordered, matches, strict=False)
     }

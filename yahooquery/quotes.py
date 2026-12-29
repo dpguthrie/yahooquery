@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Union
-
 from .data import validate_fields
 from .transport import ResponseError, single
 
@@ -15,7 +13,7 @@ QUOTE_SCHEMA = {
     "regularMarketTime": int,
 }
 
-Batch = dict[str, Union[dict, ResponseError]]
+Batch = dict[str, dict | ResponseError]
 
 
 def _store(found: Batch, symbol: str, value: dict | ResponseError) -> None:

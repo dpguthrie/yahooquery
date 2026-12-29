@@ -1,7 +1,13 @@
 # Types, call signatures, defaults and required flags come from the Python API.
 arguments:
   country: Choose the language and region for Yahoo requests. Country names are case-insensitive.
-  timeout: Maximum seconds per HTTP attempt. Use a positive finite number.
+  timeout: Finite seconds per HTTP attempt or a pair (connect, additional seconds). Each value must be at least 0.001. For a pair the total budget is their sum. Use comma-separated numbers in the environment.
+  max_retry_wait: Maximum seconds for an individual retry delay. Use a positive finite number. Longer Retry-After values fail the request.
+  max_requests_per_second: Space HTTP starts evenly across the client. Use a positive finite rate or `None` for no pacing.
+  proxy: HTTP, HTTPS or SOCKS proxy URL for a client-owned session. Explicit `None` disables proxy discovery.
+  headers: Extra HTTP header names and values for a client-owned session. Use strings.
+  trust_env: Read package settings and allow a client-owned session to use environment proxies and certificate settings.
+  event_hooks: Map request, response, retry, rate_limit or error to callback lists. See [HTTP events](guide/observability.md).
   workers: Maximum simultaneous HTTP requests on this client. Use a positive integer.
   retries: Extra attempts after a transient failure. Zero disables retries. An authentication refresh has a separate budget.
   session: Supply a configured curl_cffi session or let the client own one. Close an injected session yourself.

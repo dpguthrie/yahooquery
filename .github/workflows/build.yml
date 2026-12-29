@@ -17,10 +17,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - python: "3.9"
-            extras: --extra dev
-          - python: "3.10"
-            extras: --extra dev --extra calendars
           - python: "3.11"
             extras: --extra dev --extra polars
           - python: "3.12"

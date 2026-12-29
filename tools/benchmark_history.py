@@ -103,7 +103,7 @@ def benchmark():
                 )
                 for _ in range(3)
             ]
-            elapsed, peak = zip(*samples)
+            elapsed, peak = zip(*samples, strict=False)
             print(f"{count},{mode},{median(elapsed):.1f},{max(peak):.1f}", flush=True)
 
 

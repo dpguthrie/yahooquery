@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Literal
 
 from .constants import VIZ_CONFIG
@@ -85,7 +85,7 @@ def _query(
         raise ValueError("start must precede end")
     for bound, op in [(start, "gte"), (end, "lt")]:
         if bound is not None:
-            day = datetime.fromtimestamp(epoch(bound), timezone.utc).date().isoformat()
+            day = datetime.fromtimestamp(epoch(bound), UTC).date().isoformat()
             clauses.append({"operator": op, "operands": [date_field, day]})
     return _group("and", clauses)
 
@@ -110,7 +110,7 @@ def documents(page: dict, pos: int) -> list[dict]:
         for values in document["rows"]:
             if not isinstance(values, list) or len(columns) != len(values):
                 raise ResponseError("Visualization row width does not match columns")
-            rows.append(dict(zip(columns, values)))
+            rows.append(dict(zip(columns, values, strict=False)))
     return rows
 
 

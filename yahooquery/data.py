@@ -5,16 +5,15 @@ from __future__ import annotations
 import re
 import time
 from collections.abc import Callable, Iterable
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from math import isfinite
-from typing import Union
 from urllib.parse import quote
 
 from .constants import MODULES_DICT
 from .transport import ResponseError, mapping, records, single
 
-Date = Union[str, date, int]
-Names = Union[str, Iterable[str]]
+Date = str | date | int
+Names = str | Iterable[str]
 
 
 def names(values: Names) -> list[str]:
@@ -62,7 +61,7 @@ def epoch(value: Date) -> int:
     if not isinstance(value, datetime):
         value = datetime.combine(value, datetime.min.time())
     if value.tzinfo is None:
-        value = value.replace(tzinfo=timezone.utc)
+        value = value.replace(tzinfo=UTC)
     return int(value.timestamp())
 
 
@@ -81,9 +80,9 @@ def unwrap(value, dates=(), key=None):
         if "raw" in value:
             return unwrap(value["raw"], dates, key)
         return {k: unwrap(v, dates, k) for k, v in value.items()}
-    if key in dates and isinstance(value, (int, float)):
+    if key in dates and isinstance(value, int | float):
         try:
-            return datetime.fromtimestamp(value, tz=timezone.utc)
+            return datetime.fromtimestamp(value, tz=UTC)
         except (OverflowError, OSError, ValueError):
             return value
     return value
@@ -275,7 +274,7 @@ def exchange_rows(text: str) -> list[dict]:
         if rows and "Suffix" in rows[0]:
             if any(len(row) != len(rows[0]) for row in rows[1:]):
                 raise ResponseError("Unexpected exchange table width")
-            return [dict(zip(rows[0], row)) for row in rows[1:]]
+            return [dict(zip(rows[0], row, strict=False)) for row in rows[1:]]
     raise ResponseError("Exchange table missing")
 
 
@@ -283,7 +282,7 @@ def utc_seconds(stamp: int) -> datetime:
     if type(stamp) is not int:
         raise ResponseError("Expected integer Unix seconds")
     try:
-        return datetime.fromtimestamp(stamp, timezone.utc)
+        return datetime.fromtimestamp(stamp, UTC)
     except (OverflowError, OSError, ValueError) as exc:
         raise ResponseError("Invalid Unix timestamp") from exc
 

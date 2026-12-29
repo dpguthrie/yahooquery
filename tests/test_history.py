@@ -1,4 +1,4 @@
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from threading import Barrier, Event, current_thread
 
 import pytest
@@ -159,7 +159,7 @@ def test_zone_and_dst(zone, expected):
     result = chart_rows(data, interval="1d", adjust=False)
     assert result[0]["date"] == date(2022, 11, 3 + expected)
     assert result[1]["date"] == date(2022, 11, 6 + expected)
-    assert result[0]["timestamp"] == datetime.fromtimestamp(1667568600, timezone.utc)
+    assert result[0]["timestamp"] == datetime.fromtimestamp(1667568600, UTC)
 
 
 def test_sao_and_live():

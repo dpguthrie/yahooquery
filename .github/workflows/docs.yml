@@ -52,11 +52,15 @@ jobs:
           test -s docs/site/3.0/llms-full.txt
           test -s docs/site/3.0/api/history.md
           test ! -e docs/site/3.0/api/screen.md
+          test -s docs/site/3.1/api/screen.md
+          test ! -e docs/site/3.1/guide/observability.md
           latest=$(jq -r '.[0].version' docs/site/versions.json)
           test -s "docs/site/$latest/llms-full.txt"
           test -s "docs/site/$latest/api.md"
           test -s "docs/site/$latest/api/history/index.html"
           test -s "docs/site/$latest/api/screen.md"
+          grep -q YAHOOQUERY_MAX_REQUESTS_PER_SECOND "docs/site/$latest/api.md"
+          cmp docs/docs/guide/observability.md "docs/site/$latest/guide/observability.md"
           cmp docs/docs/guide/migration.md "docs/site/$latest/guide/migration.md"
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf  # v5.0.1
         with:

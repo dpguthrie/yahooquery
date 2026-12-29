@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import date, datetime
 from functools import partial
 from typing import Literal, TypeVar, get_args
@@ -12,6 +12,7 @@ from curl_cffi import requests
 
 from . import async_endpoints
 from ._concurrency import AsyncFetch, AsyncScheduler
+from ._settings import Settings, env_default, parse_timeout, resolve, session_options
 from .async_transport import AsyncTransport
 from .constants import (
     CORPORATE_EVENTS,
@@ -42,6 +43,7 @@ from .discovery import (
     profile_keys,
     screen_query,
 )
+from .events import AsyncEventHooks
 from .financials import SCHEMA as FINANCIAL_SCHEMA
 from .financials import (
     FinancialLayout,
@@ -88,24 +90,45 @@ def _basis(module: str, basis: Basis | None) -> str:
 class AsyncClient:
     """Reusable client. An injected curl_cffi session remains caller-owned.
 
-    workers limits concurrent HTTP requests. timeout applies per attempt.
+    Explicit options override YAHOOQUERY_* variables unless trust_env is false.
+    workers caps simultaneous requests. max_requests_per_second spaces starts.
+    timeout applies per attempt. event_hooks observe sanitized HTTP metadata.
     retries bounds additional attempts on transient failures. Set it to zero
     to fail immediately. Crumb refresh has a separate one-retry limit.
     """
 
-    def __init__(
+    def __init__(  # noqa: PLR0913
         self,
         *,
-        country: str = "united states",
-        timeout: float = 10,
-        workers: int = 4,
-        retries: int = 2,
+        country: str = env_default("country", "united states", str),
+        timeout: float | tuple[float, float] = env_default(
+            "timeout", 10, parse_timeout
+        ),
+        workers: int = env_default("workers", 4, int),
+        retries: int = env_default("retries", 2, int),
+        max_retry_wait: float = env_default("max_retry_wait", 30, float),
+        max_requests_per_second: float | None = env_default(
+            "max_requests_per_second", None, float
+        ),
+        proxy: str | None = env_default("proxy", None, str),
+        headers: Mapping[str, str] | None = None,
+        trust_env: bool = True,
+        event_hooks: AsyncEventHooks | None = None,
         session: requests.AsyncSession | None = None,
     ) -> None:
-        if type(workers) is not int or workers < 1:
-            raise ValueError("workers must be positive")
-        self._http = AsyncTransport(country, session, timeout, workers, retries)
-        self._scheduler = AsyncScheduler(workers)
+        if not isinstance(trust_env, bool):
+            raise ValueError("trust_env must be a boolean")
+        settings = Settings(
+            country=resolve(country, trust_env),
+            timeout=resolve(timeout, trust_env),
+            workers=resolve(workers, trust_env),
+            retries=resolve(retries, trust_env),
+            max_retry_wait=resolve(max_retry_wait, trust_env),
+            max_requests_per_second=resolve(max_requests_per_second, trust_env),
+        )
+        options = session_options(session is not None, trust_env, proxy, headers)
+        self._http = AsyncTransport(settings, session, options, event_hooks)
+        self._scheduler = AsyncScheduler(settings.workers)
 
     async def __aenter__(self) -> AsyncClient:
         return self

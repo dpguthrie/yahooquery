@@ -33,4 +33,6 @@ with yq.Client(workers=5, retries=1) as client:
 
 Both clients default to two additional attempts for timeouts, HTTP 502, 503, 504 and 429. This includes read-only visualization POSTs. Set `retries=0` to turn transient retries off. The HTTP timeout applies to each attempt. One authentication refresh on a 401 or 403 has a separate budget.
 
-The first retry waits a random 0.25–0.5 seconds. The delay range doubles with each attempt up to a 30-second ceiling. A valid `Retry-After` in seconds or HTTP date takes precedence. If it exceeds 30 seconds, the call fails without retrying early. After a 429 all workers on that client share one cooldown, including calls made concurrently. One request checks availability before the queue resumes. Independent clients have separate limits.
+The first retry waits a random 0.25–0.5 seconds. The delay range doubles with each attempt up to `max_retry_wait` seconds (default 30). A valid `Retry-After` in seconds or HTTP date takes precedence. If it exceeds `max_retry_wait`, the call fails without retrying early. After a 429 all workers on that client share one cooldown, including calls made concurrently. One request checks availability before the queue resumes. Independent clients have separate limits.
+
+[Event hooks](guide/observability.md) report attempts, elapsed time, rate limits and terminal HTTP failures. Inspect `result.errors` separately for data errors.
