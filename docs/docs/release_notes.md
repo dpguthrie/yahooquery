@@ -1,5 +1,16 @@
 # Release Notes
 
+3.1.0
+-----
+
+- Run custom equity, ETF and mutual fund screens with nested filters. Existing saved screens still use screeners().
+- Look up instruments by asset type, resolve ISINs to candidate listings and request fuzzy matches or report listings in search().
+- Explore sectors, industries, analyst ratings, regional market summaries and current trading hours.
+- Filter earnings by ticker and economic releases by country.
+- Request share counts over time, futures chains and option expiration dates. Select GAAP or non-GAAP earnings estimates and history.
+- Compare prices with history.prices(), read chart metadata and inspect individual events with history.actions(). When several events of the same kind share a bar, its scalar value is null and the individual events remain available.
+- Use the same methods on Client and AsyncClient. No new dependencies are required.
+
 3.0.0
 -----
 

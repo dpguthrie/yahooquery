@@ -3,7 +3,7 @@ site_name: yahooquery
 validation:
   links:
     anchors: warn
-site_url: https://dpguthrie.github.io/yahooquery/3.0/
+site_url: https://dpguthrie.github.io/yahooquery/
 hooks: [hooks.py]
 site_description: Python wrapper for unofficial Yahoo Finance API
 site_author: Doug Guthrie
