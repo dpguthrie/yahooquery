@@ -1,0 +1,274 @@
+"""Exercise the MCP protocol without a Yahoo session or network access."""
+
+import asyncio
+import json
+import os
+import sys
+from datetime import UTC, date, datetime
+from unittest.mock import AsyncMock
+
+import pytest
+
+import yahooquery as yq
+
+mcp = pytest.importorskip("mcp")
+from yahooquery.mcp.server import server  # noqa: E402
+
+pytestmark = pytest.mark.anyio
+TOOLS = {
+    "lookup_instruments",
+    "get_quotes",
+    "get_price_history",
+    "get_financials",
+    "screen_instruments",
+}
+
+
+@pytest.fixture
+def anyio_backend():
+    return "asyncio"
+
+
+@pytest.fixture
+async def finance(monkeypatch):
+    client = AsyncMock(spec=yq.AsyncClient)
+    client.__aenter__.return_value = client
+    monkeypatch.setattr(yq, "AsyncClient", lambda: client)
+    async with mcp.Client(server) as host:
+        yield host, client
+    client.__aenter__.assert_awaited_once()
+    client.__aexit__.assert_awaited_once()
+
+
+async def call(host, name, **kwargs):
+    response = await host.call_tool(name, kwargs)
+    assert not response.is_error, response.content[0].text
+    assert json.loads(response.content[0].text) == response.structured_content
+    return response.structured_content
+
+
+async def test_discovery_and_rejections(finance):
+    host, client = finance
+    tools = (await host.list_tools()).tools
+    assert {tool.name for tool in tools} == TOOLS
+    for tool in tools:
+        assert tool.annotations.read_only_hint
+        assert tool.annotations.open_world_hint
+        assert not tool.annotations.destructive_hint
+        assert tool.input_schema["additionalProperties"] is False
+        assert {"data", "errors", "meta"} == set(tool.output_schema["properties"])
+    for name, params in [
+        ("get_quotes", {"symbols": ["A"] * 21}),
+        ("get_quotes", {"symbols": ["A B"]}),
+        ("get_quotes", {"symbols": ["A"], "session": "secret"}),
+        ("get_price_history", {"symbols": ["A"], "period": "10y"}),
+        ("get_price_history", {"symbols": ["A"], "interval": "1m"}),
+        ("get_price_history", {"symbols": ["A"] * 4}),
+        ("get_financials", {"symbols": ["A"], "metrics": []}),
+        ("lookup_instruments", {"query": " ", "limit": 1000}),
+        ("screen_instruments", {"regions": ["us"], "min_price": -1}),
+        ("screen_instruments", {"regions": ["US"]}),
+        ("screen_instruments", {"regions": ["us"], "offset": 1001}),
+    ]:
+        response = await host.call_tool(name, params)
+        assert response.is_error
+        assert "secret" not in response.content[0].text
+    assert not client.method_calls
+
+
+async def test_quotes_partial_and_all_failed(finance):
+    host, client = finance
+    issue = yq.ResponseError("sensitive", status=404)
+    client.quotes.return_value = yq.Result(
+        {
+            "A": {
+                "regularMarketPrice": 0,
+                "regularMarketTime": 1704205800,
+                "currency": "USD",
+                "exchangeDataDelayedBy": 15,
+                "private": "sensitive",
+            }
+        },
+        {"B": issue},
+        "symbol",
+    )
+    result = await call(host, "get_quotes", symbols=["A", "B"])
+    assert "sensitive" not in str(result)
+    assert result["errors"]["B"]["status"] == 404
+    row = result["data"][0]
+    assert row["currency"] == "USD" and row["regularMarketPrice"] == 0
+    assert row["regularMarketTime"] == "2024-01-02T14:30:00Z"
+    assert row["exchangeDataDelayedBy"] == 15
+    assert row["marketState"] is None
+    client.quotes.return_value = yq.Result({}, {"B": issue}, "symbol")
+    result = await host.call_tool("get_quotes", {"symbols": ["B"]})
+    assert result.is_error and "sensitive" not in result.content[0].text
+    client.quotes.side_effect = yq.SessionError("sensitive", status=429)
+    result = await host.call_tool("get_quotes", {"symbols": ["A"]})
+    assert result.is_error and "rate limit" in result.content[0].text
+    assert "sensitive" not in result.content[0].text
+
+
+async def test_history_local_day_currency_and_gaps(finance):
+    host, client = finance
+    bar = {
+        "date": date(2026, 1, 2),
+        "timestamp": datetime(2026, 1, 1, 23, tzinfo=UTC),
+        "exchangeTimezone": "Asia/Tokyo",
+        "close": 50,
+        "adjclose": 48,
+    }
+    data = yq.HistoryResult(yq.Result({"A": [bar], "B": []}, {}, "symbol"), "1d")
+    data.metadata["A"] = [{"currency": "JPY"}]
+    client.history.return_value = data
+    result = await call(host, "get_price_history", symbols=["A", "B"])
+    assert result["meta"]["empty"] == ["B"]
+    assert len(result["data"]) == 1
+    row = result["data"][0]
+    assert row["date"] == "2026-01-02"
+    assert row["timestamp"] == "2026-01-01T23:00:00Z"
+    assert row["currency"] == "JPY"
+    assert row["close"] == 50 and row["adjclose"] == 48
+    client.history.assert_awaited_once_with(["A", "B"], period="5d", events=None)
+
+
+async def test_financials_keep_basis_and_frequency(finance):
+    host, client = finance
+    client.financials.return_value = yq.Result(
+        {
+            "A": [
+                {
+                    "asOfDate": date(2025, 9, 30),
+                    "reportedValue": 0,
+                    "restatedValue": 42,
+                    "currencyCode": "USD",
+                    "metric": "quarterlyTotalRevenue",
+                    "periodType": "3M",
+                }
+            ]
+        },
+        {},
+        "symbol",
+    )
+    result = await call(
+        host,
+        "get_financials",
+        symbols=["A"],
+        metrics=["TotalRevenue"],
+        frequency="quarterly",
+    )
+    row = result["data"][0]
+    assert row["reportedValue"] == 0 and row["restatedValue"] == 42
+    assert row["asOfDate"] == "2025-09-30" and row["periodType"] == "3M"
+    client.financials.assert_awaited_once_with(
+        ["A"], metrics=["TotalRevenue"], frequency="quarterly"
+    )
+
+
+async def test_listing_selection_and_screen_paging(finance):
+    host, client = finance
+    client.lookup.return_value = yq.Result([{"symbol": "A", "shortName": "Candidate"}])
+    page = await call(host, "lookup_instruments", query="Example", limit=1)
+    assert page["data"][0]["name"] == "Candidate"
+    assert page["meta"]["next_offset"] == 1
+    isin = "US0378331005"
+    client.resolve_isin.return_value = yq.Result(
+        {isin: [{"symbol": "A"}, {"symbol": "B"}]}, {}, "isin"
+    )
+    page = await call(host, "lookup_instruments", query=isin, limit=1, offset=1)
+    assert page["data"][0]["symbol"] == "B" and page["meta"]["next_offset"] is None
+    client.screen.return_value = yq.Result([{"rank": 3, "symbol": "A"}])
+    page = await call(
+        host,
+        "screen_instruments",
+        regions=["us", "ca"],
+        min_price=0,
+        max_price=20,
+        limit=1,
+        offset=2,
+    )
+    assert page["meta"]["next_offset"] == 3
+    assert page["data"][0]["rank"] == 3
+    assert client.screen.await_args.args[0] == (
+        "all",
+        ("any", ("region", "eq", "us"), ("region", "eq", "ca")),
+        ("intradayprice", "between", 0, 20),
+    )
+
+
+async def test_output_limits_and_invalid_provider_data(finance):
+    host, client = finance
+    for rows in [
+        [{"symbol": "A"}] * 101,
+        [{"symbol": "A", "shortName": "長" * 12000}],
+        [{"symbol": None}],
+    ]:
+        client.lookup.return_value = yq.Result(rows)
+        response = await host.call_tool("lookup_instruments", {"query": "Example"})
+        assert response.is_error and len(response.content[0].text) < 200
+
+
+async def test_concurrent_cancellation_preserves_shared_client(finance):
+    host, client = finance
+    started = asyncio.Event()
+    cancelled = asyncio.Event()
+
+    async def slow(symbols):
+        started.set()
+        try:
+            await asyncio.Event().wait()
+        finally:
+            cancelled.set()
+
+    client.quotes.side_effect = slow
+    client.lookup.return_value = yq.Result([])
+    async with asyncio.timeout(5):
+        task = asyncio.create_task(host.call_tool("get_quotes", {"symbols": ["A"]}))
+        await started.wait()
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        await cancelled.wait()
+        assert (await call(host, "lookup_instruments", query="Example"))["data"] == []
+
+
+async def test_provider_exception_is_not_exposed(finance):
+    host, client = finance
+    client.quotes.side_effect = RuntimeError("private transport details")
+    response = await host.call_tool("get_quotes", {"symbols": ["A"]})
+    assert response.is_error and "private" not in response.content[0].text
+
+
+async def test_bad_metrics_and_bounds_fail_before_network(monkeypatch):
+    session = AsyncMock()
+    monkeypatch.setattr("curl_cffi.requests.AsyncSession", lambda **kwargs: session)
+    async with mcp.Client(server) as host:
+        response = await host.call_tool(
+            "get_financials", {"symbols": ["A"], "metrics": ["MadeUpMetric"]}
+        )
+        assert response.is_error and "TotalRevenue" in response.content[0].text
+        response = await host.call_tool(
+            "screen_instruments", {"regions": ["us"], "min_price": 20, "max_price": 10}
+        )
+        assert response.is_error and "min_price" in response.content[0].text
+    session.request.assert_not_awaited()
+
+
+async def test_stdio():
+    process = mcp.StdioServerParameters(
+        command=sys.executable, args=["-m", "yahooquery.mcp"]
+    )
+    async with mcp.Client(process, read_timeout_seconds=10) as host:
+        assert {tool.name for tool in (await host.list_tools()).tools} == TOOLS
+        response = await host.call_tool("get_quotes", {"symbols": []})
+        assert response.is_error
+
+
+@pytest.mark.skipif(
+    os.getenv("YAHOOQUERY_LIVE") != "1", reason="requires public Yahoo requests"
+)
+async def test_public_history():
+    async with mcp.Client(server) as host:
+        result = await call(host, "get_price_history", symbols=["AAPL", "MSFT"])
+        assert {row["symbol"] for row in result["data"]} == {"AAPL", "MSFT"}
+        assert all(row["timestamp"].endswith("Z") for row in result["data"])

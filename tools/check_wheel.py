@@ -23,10 +23,18 @@ assert Path(yahooquery.__file__).with_name('py.typed').is_file()
 extras = set(sys.argv[1].split(','))
 if 'calendars' in extras:
     extras.add('pandas')
-for engine in ('pandas', 'polars', 'calendars'):
+for engine in ('pandas', 'polars', 'calendars', 'mcp'):
     module = 'pandas_market_calendars' if engine == 'calendars' else engine
     assert module not in sys.modules
     assert (importlib.util.find_spec(module) is not None) == (engine in extras), module
+import shutil
+import subprocess
+command = shutil.which("yahooquery-mcp")
+assert command
+if "mcp" not in extras:
+    result = subprocess.run([command], capture_output=True, text=True, timeout=10)
+    assert result.returncode and 'yahooquery[mcp]' in result.stderr
+    assert not result.stdout
 import pytest
 raise SystemExit(pytest.main(['-q', '-W', 'error', 'tests']))
 """
