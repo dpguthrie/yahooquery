@@ -1,21 +1,65 @@
 name: Build
 
 on:
+  workflow_dispatch:
+  push:
+    branches: [main]
   pull_request:
-    branches: [master]
+    branches: [main]
+
+permissions:
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - python: "3.9"
+            extras: --extra dev
+          - python: "3.10"
+            extras: --extra dev --extra calendars
+          - python: "3.11"
+            extras: --extra dev --extra polars
+          - python: "3.12"
+            extras: --all-extras
+          - python: "3.13"
+            extras: --extra dev --extra pandas
+          - python: "3.14"
+            extras: --all-extras
+          - python: "3.15"
+            extras: --all-extras
     steps:
-      - uses: actions/checkout@v4
-      - name: Install uv
-        uses: astral-sh/setup-uv@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
-          version: "0.7.3"
-      - name: Install dependencies
-        run: uv sync --all-extras
-      - name: Run tests and coverage
-        run: uv run pytest tests/ -k "not test_research.py"
-      - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@v2
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          version: "0.14.0"
+          python-version: ${{ matrix.python }}
+      - run: uv sync --locked ${{ matrix.extras }}
+      - name: Check generated synchronous client
+        if: matrix.python == '3.12'
+        run: |
+          uv run --no-sync python tools/generate_client.py
+          git diff --exit-code -- yahooquery
+      - run: uv run --no-sync pytest -W error --cov=yahooquery --cov-report=xml
+      - if: matrix.python == '3.12'
+        run: |
+          uv run --no-sync ruff check
+          uv run --no-sync ruff format --check
+          uv run --no-sync mypy --check-untyped-defs --ignore-missing-imports yahooquery
+          uv run --no-sync python docs/build.py
+      - name: Check base and optional wheel installs
+        if: matrix.python == '3.15'
+        run: |
+          uv build
+          uv run --no-sync python tools/check_wheel.py dist/*.whl
+          uv run --no-sync python tools/check_wheel.py dist/*.whl --extras calendars,pandas,polars
+      - if: matrix.python == '3.12'
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32  # v7.2.0
+        with:
+          files: coverage.xml
+          token: ${{ secrets.CODECOV_TOKEN }}

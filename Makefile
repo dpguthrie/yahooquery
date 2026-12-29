@@ -1,21 +1,29 @@
-PYTEST=uv run pytest
+.PHONY: install_dev install lint typecheck test test_cov test_with_warnings sync-client docs
 
 install_dev:
-	uv sync --all-extras
+	uv sync --locked --all-extras
 
 install:
-	uv sync
+	uv sync --locked
 
 lint:
-	ruff check
+	uv run --locked --all-extras ruff check
+	uv run --locked --all-extras ruff format --check
+
+typecheck:
+	uv run --locked --all-extras mypy --check-untyped-defs --ignore-missing-imports yahooquery
 
 test: lint
-	$(PYTEST)
+	uv run --locked --all-extras pytest
 
 test_cov:
-	# Run tests and prepare coverage report
-	$(PYTEST) --cov=./ --cov-report=xml
+	uv run --locked --all-extras pytest --cov=yahooquery --cov-report=xml
 
 test_with_warnings:
-	# Run tests and show warnings
-	$(PYTEST) -W all
+	uv run --locked --all-extras pytest -W error
+
+sync-client:
+	uv run --locked --extra dev python tools/generate_client.py
+
+docs:
+	uv run --locked --extra dev --isolated --python 3.12 python docs/build.py

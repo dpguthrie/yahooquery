@@ -1,45 +1,76 @@
-# Contributing to Yahooquery
-We would love your input and want to make contributing to this project as easy and transparent as possible, whether it's:
+# Contributing to yahooquery
 
-- Reporting a bug
-- Discussing the current state of the code
-- Submitting a fix
-- Proposing new features
-- Becoming a maintainer
+Report bugs in [GitHub Issues](https://github.com/dpguthrie/yahooquery/issues) with a minimal example and package versions. Remove credentials and cookies before sharing output.
 
-## We Develop with Github
-We use github to host code, to track issues and feature requests, as well as accept pull requests.
+Branch from `main` and install [uv](https://docs.astral.sh/uv/). Use Python 3.12 or newer for the documentation tools. Run `make install_dev` to install all extras. To enable optional local checks, run `uvx pre-commit install --hook-type pre-push`.
 
-## We Use [Github Flow](https://guides.github.com/introduction/flow/index.html), So All Code Changes Happen Through Pull Requests
-Pull requests are the best way to propose changes to the codebase (we use [Github Flow](https://guides.github.com/introduction/flow/index.html)). We actively welcome your pull requests:
+Include tests and documentation for public changes. Run `make test`, `make typecheck` and `make docs` before opening a pull request against `main`. Contributions use the [MIT license](LICENSE.txt).
 
-1. Fork the repo and create your branch from `master`.
-2. If you've added code that should be tested, add tests.
-3. If you've changed APIs, update the documentation.
-4. Ensure the test suite passes.
-5. Make sure your code lints.
-6. Issue that pull request!
+## Working on both clients
 
-## Any contributions you make will be under the MIT Software License
-In short, when you submit code changes, your submissions are understood to be under the same [MIT License](http://choosealicense.com/licenses/mit/) that covers the project. Feel free to contact the maintainers if that's a concern.
+Edit `yahooquery/async_client.py`, `async_endpoints.py` and `async_transport.py` for endpoint changes. Run `make sync-client` to regenerate `client.py`, `endpoints.py` and `_sync_transport.py` using the development dependency `unasync`. Include the generated files in your change. CI checks that regeneration leaves no diff.
 
-## Report bugs using Github's [issues](https://github.com/dpguthrie/yahooquery/issues)
-We use GitHub issues to track public bugs. Report a bug by [opening a new issue](); it's that easy!
+For a new endpoint, put the Yahoo path, authentication policy and any paging in `async_endpoints.py`. Put response parsing in a pure function beside the relevant domain code. The public method in `async_client.py` should choose a collection strategy and a result shape. Use `_batch` when Yahoo accepts a group of symbols and `_collect` for independent requests. Give the parser a test that includes a malformed response and verify the outcome for unaffected symbols.
 
-## Write bug reports with detail, background, and sample code
-[Here's a good example](http://stackoverflow.com/q/12488905/180626) of a bug report.
+Keep parsing and validation independent of I/O. The clients use separate schedulers in `_concurrency.py` and session implementations in `transport.py`. Run `make test_with_warnings` to check both clients. Public network tests require `YAHOOQUERY_LIVE=1`.
 
-**Great Bug Reports** tend to have:
+## Checking a release build
 
-- A quick summary and/or background
-- Steps to reproduce
-  - Be specific!
-  - Give sample code if you can.
-- What you expected would happen
-- What actually happens
-- Notes (possibly including why you think this might be happening, or stuff you tried that didn't work)
+Use a clean output directory for each build. The wheel checker copies the offline tests and the public guides to a temporary directory, installs the selected wheel there and verifies the installed module, metadata, type marker and optional imports.
 
-People *love* thorough bug reports. I'm not even kidding.
+```sh
+make sync-client
+uv lock --check
+make lint
+make typecheck
+make test_with_warnings
+uv run --locked --extra dev python docs/build.py
+uv build --out-dir dist/check
+python3 tools/check_wheel.py dist/check/*.whl --python 3.9
+python3 tools/check_wheel.py dist/check/*.whl --python 3.10 --extras calendars
+python3 tools/check_wheel.py dist/check/*.whl --python 3.11 --extras polars
+python3 tools/check_wheel.py dist/check/*.whl --python 3.12 --extras calendars,pandas,polars
+python3 tools/check_wheel.py dist/check/*.whl --python 3.13 --extras pandas
+python3 tools/check_wheel.py dist/check/*.whl --python 3.14 --extras calendars,pandas,polars
+python3 tools/check_wheel.py dist/check/*.whl --python 3.15
+python3 tools/check_wheel.py dist/check/*.whl --python 3.15 --extras calendars,pandas,polars
+```
 
-## License
-By contributing, you agree that your contributions will be licensed under its MIT License.
+Run `YAHOOQUERY_LIVE=1 uv run --all-extras pytest -W error` separately for public Yahoo checks. Run `uv run --all-extras python tools/benchmark_history.py` for the synthetic [history benchmark](docs/docs/benchmarks.md). The publish workflow runs on a published GitHub release with a tag matching the package version, optionally prefixed by `v`.
+
+## Live history comparison
+
+Run this Bash snippet from the repository root to compare the [live history timings](docs/docs/benchmarks.md). It makes public Yahoo requests in separate processes with shared dependency versions. The 2.4.1 source comes from git history. Use a full clone if the commit is missing.
+
+```bash
+set -eu
+work=$(mktemp -d)
+git archive c67551c6982301158c90d001ac3d480907fea43d yahooquery | tar -x -C "$work"
+uv venv --python 3.12 "$work/venv"
+python="$work/venv/bin/python"
+uv pip install --python "$python" pandas==2.3.3 curl-cffi==0.18.0 \
+  beautifulsoup4 requests-futures tqdm lxml tzdata
+export YAHOOQUERY_LIVE=1 TZ=UTC
+for order in 'legacy sync async' 'sync async legacy' 'async legacy sync'; do
+  for count in 1 5; do
+    for mode in $order; do
+      src=$PWD
+      if [ "$mode" = legacy ]; then src=$work; fi
+      PYTHONPATH="$src" "$python" tools/benchmark_live.py "$mode" "$count"
+      sleep 0.5
+    done
+  done
+done
+```
+
+Each JSON line reports first and repeat times, shape and a digest of the sorted symbol, date and close values. Check that row counts and `close_digest` agree for each symbol count before comparing medians. The script checks repeat values within a run. Yahoo can revise historical data. Network timings are unsuitable as a CI threshold.
+
+## Publishing documentation
+
+Edit the Markdown under `docs/docs`. Run `uv run --locked --extra dev python docs/build.py` from a full Git checkout. To check links and the version selector locally, serve `docs/site` with `python3 -m http.server --directory docs/site 8000` and open `http://localhost:8000/3.0/`.
+
+Keep method descriptions, return shapes and argument guidance in `docs/reference.yml`. The build reads signatures, defaults, literal choices, screen names and metric IDs from the package. Add a focused example in `docs/hooks.py` when a method needs specific inputs. Run the strict build after changing public methods. Missing method descriptions, missing argument descriptions and invalid example calls fail the build.
+
+The build produces one Pages artifact. Material reads `versions.json` to switch between `2.x/` and `3.0/`. Each has its own search, sitemap, Markdown and agent index. The archive comes from the commit tagged `v2.4.1` and includes saved notebook output. No old package or notebook code runs. Unversioned links point to the archived pages and preserve heading fragments. Keep the archive commit available in CI.
+
+The site root and `latest/` open 3.0. Keep the redirects for old Ticker links. The Docs workflow deploys on pushes to `main` with Pages configured for GitHub Actions. When preparing a release, check that the GitHub tag, wheel and PyPI versions agree and that the documentation installation commands work in a fresh environment.

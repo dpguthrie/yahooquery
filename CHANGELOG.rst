@@ -1,6 +1,28 @@
 Change Log
 ==========
 
+3.0.0
+-----
+
+- Select corporate actions with history(events=...) or pass None for prices only.
+- Reuse synchronous worker connections across calls on the same client.
+- Keep Yahoo display values available through summary(formatted=True).
+- Add Python 3.15 installation checks and a generated API reference.
+- Replace Ticker, Research and Screener with a session-scoped Client.
+- Add AsyncClient with native asyncio HTTP, bounded concurrency and cancellation.
+- Add multi-symbol Results and independent optional pandas and Polars extras.
+- Add company, fund and statement shortcuts alongside summary and financials.
+- Use current Yahoo field IDs and preserve reported and restated values in long and wide tables.
+- Match batch responses by symbol and reject conflicting quotes, invalid flags and contradictory financial periods.
+- Use the exchange-local calendar date of each chart timestamp and preserve the original UTC timestamp.
+- Add optional intraday trade dates through pandas_market_calendars.
+- Reject mismatched instrument identifiers and malformed option and quote fields.
+- Retry timeouts and transient HTTP failures with a shared rate-limit cooldown.
+- Expose explicit statement signatures and preserve nullable table columns.
+- Support public research listings, paginated screens and explicit date bounds.
+- Require a caller-authorized session for subscriber endpoints.
+- See docs/docs/guide/migration.md for breaking changes.
+
 2.4.1
 -----
 ## Fix

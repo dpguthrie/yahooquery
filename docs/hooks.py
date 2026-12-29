@@ -1,0 +1,341 @@
+"""Build navigable HTML and standalone Markdown from the same API inventory."""
+
+import ast
+import inspect
+from pathlib import Path
+from typing import get_args, get_type_hints
+
+import yaml
+from mkdocs.structure.files import File
+from packaging.version import Version
+
+from yahooquery import AsyncClient, Client, HistoryResult, Result, __version__
+from yahooquery.constants import COUNTRIES, INTERVALS, MODULES_DICT, PERIODS, SCREENERS
+from yahooquery.fields import FINANCIAL_FIELDS
+from yahooquery.financials import Frequency, Statement
+from yahooquery.history import HistoryEvent
+from yahooquery.result import Layout
+
+VERSION = Version(__version__).base_version
+REFERENCE = yaml.safe_load(Path(__file__).with_name("reference.yml").read_text())
+GROUPS = REFERENCE["groups"]
+
+
+def choices(values):
+    return ", ".join(f"`{v}`" for v in values)
+
+
+OPTIONS = {
+    "country": choices(sorted(COUNTRIES)),
+    "period": choices(PERIODS),
+    "interval": choices(INTERVALS),
+    "events": choices(get_args(HistoryEvent)),
+    "kind": choices(get_args(get_type_hints(Client.calendar)["kind"])),
+    "statement": choices(get_args(Statement)),
+    "frequency": choices(get_args(Frequency)),
+    "layout": choices(get_args(Layout)),
+    "metrics": "[Metric names by statement](metrics.md)",
+    "modules": "`*` or [module names](../api.md#summary-modules)",
+    "screens": "[Known screen names](screens.md)",
+    "calendar": "Use `pandas_market_calendars.get_calendar_names()`.",
+    "trade_calendar": "For example, `CME_TradeDate`.",
+    "section": "For example, `assetProfile.companyOfficers`.",
+    "report_type": "For example, `Analyst Report`.",
+    "sector": "For example, `Technology`.",
+    "term": "Examples include `Long term`, `Mid term` and `Short term`.",
+    "investment_rating": "Examples include `Bullish`, `Bearish` and `Neutral`.",
+    "trend": "Yahoo may omit this field. Verify any filtering you rely on.",
+}
+
+EXAMPLES = {
+    "history": '["AAPL", "MSFT"], period="1mo", events=["dividends"]',
+    "dividends": '"AAPL", start="2025-01-01"',
+    "summary": '"AAPL", modules=["price", "assetProfile"]',
+    "financials": '"AAPL", metrics=["TotalRevenue", "TotalAssets"]',
+    "calendar": '"earnings", start="2025-01-01", end="2025-02-01"',
+    "screeners": '["day_gainers", "most_actives"], limit=5',
+    "search": '"Apple", quotes_count=3, news_count=0',
+    "reports": 'report_type="Analyst Report", limit=5',
+    "trade_ideas": 'term="Long term", limit=5',
+    "report": 'listing["id"]',
+    "trade_idea": 'listing["id"]',
+    "fund_ownership": '"AAPL"',
+    "fund_bond_holdings": '"BND"',
+    "fund_bond_ratings": '"BND"',
+    "with_trade_dates": '"NASDAQ"',
+}
+
+
+def display_type(annotation):
+    kind = annotation.removesuffix(" | None")
+    if kind in {"Names", "Events"}:
+        kind = "str or iterable[str]"
+    elif kind == "requests.Session":
+        kind = "Session or AsyncSession"
+    elif kind.startswith("Literal[") or kind in {
+        "Period",
+        "Interval",
+        "Frequency",
+        "Statement",
+        "Layout",
+    }:
+        kind = "str"
+    if "None" in annotation or annotation == "Events":
+        kind += " or None"
+    return kind
+
+
+def argument_table(method, signature):
+    if not signature.parameters:
+        return "No arguments."
+    descriptions = REFERENCE["arguments"]
+    rows = [
+        "| Argument | Type | Required or default | Meaning and accepted values |",
+        "| --- | --- | --- | --- |",
+    ]
+    for name, param in signature.parameters.items():
+        info = descriptions.get(f"{method}.{name}") or descriptions[name]
+        annotation = str(param.annotation)
+        kind = annotation.removesuffix(" | None")
+        options = OPTIONS.get(name, "")
+        if kind == "bool":
+            options = "`True` or `False`."
+        elif kind == "Date":
+            options = (
+                "ISO string, date, datetime or integer Unix seconds. "
+                "Naive values use UTC."
+            )
+            if method in {"calendar", "reports", "trade_ideas"}:
+                info = (
+                    "Inclusive first day." if name == "start" else "Exclusive last day."
+                )
+                options += " Filters use whole UTC dates."
+        elif kind == "Names" and name != "symbols":
+            if name in {"report_type", "sector", "investment_rating", "term", "trend"}:
+                options += " Pass a single label or an iterable of labels."
+            else:
+                options += " Use a comma- or space-separated string or an iterable."
+        elif name.endswith("_count"):
+            options = "Non-negative integer."
+        default = (
+            "Required"
+            if param.default is inspect.Parameter.empty
+            else f"`{param.default!r}`"
+        )
+        details = f"{info} {options}".strip()
+        rows.append(
+            f"| `{name}` | `{display_type(annotation)}` | {default} | {details} |"
+        )
+    return "\n".join(rows)
+
+
+def method_page(owner, name, description, data, subscriber):
+    method = getattr(owner, name)
+    sig = inspect.signature(method)
+    sig = sig.replace(parameters=list(sig.parameters.values())[1:])
+    yield f"# {owner.__name__}.{name}"
+    yield description
+    if subscriber:
+        yield (
+            "**Subscriber access.** Supply an authorized session. "
+            "The response shape has not been verified with an entitled account."
+        )
+    if owner is Client:
+        yield f"The same arguments apply to `AsyncClient.{name}`. Await the async call."
+    yield f"```text\n{name}{sig}\n```"
+    yield "## Arguments"
+    yield argument_table(name, sig)
+    yield "## Example"
+    args = EXAMPLES.get(name, "")
+    if not args and "symbols" in sig.parameters:
+        args = '"VTI"' if name.startswith("fund_") else '"AAPL"'
+    call = f"{name}({args})"
+    example = ast.parse(call, mode="eval").body
+    sig.bind(*example.args, **{kw.arg: kw.value for kw in example.keywords})
+    if owner is Client:
+        if name in {"report", "trade_idea"}:
+            source = "reports" if name == "report" else "trade_ideas"
+            yield f"Use a row from `{source}()` as `listing`."
+        yield "Pass an open [client](../guide/configuration.md) to either function."
+        extra = ", listing" if name in {"report", "trade_idea"} else ""
+        yield (
+            "```python\nfrom yahooquery import Client, AsyncClient\n\n"
+            f"def run(client: Client{extra}):\n    return client.{call}\n\n"
+            f"async def run_async(client: AsyncClient{extra}):\n"
+            f"    return await client.{call}\n```"
+        )
+    else:
+        fetch = 'client.history("AAPL", period="5d", interval="15m")'
+        yield ("Conversion runs locally. With AsyncClient, await the fetch first.")
+        yield (
+            f"```python\nfrom yahooquery import Client\n\nwith Client() as client:\n"
+            f"    bars = {fetch}\n\noutput = bars.{call}\n```"
+        )
+    yield "## Return value"
+    yield data.strip()
+    if name in {"trade_ideas", "reports"}:
+        yield (
+            "Yahoo controls filter labels. A string is a single label, including "
+            "spaces. Choices in one filter use OR. Different filters use AND."
+        )
+    if owner is Client and name != "close":
+        if "symbols" in sig.parameters or "screens" in sig.parameters:
+            yield (
+                "Inspect `result.data` for successes and `result.errors` for failures. "
+                "Conversion raises on partial results unless you pass "
+                "`allow_partial=True`. "
+                "See [error handling](../errors.md)."
+            )
+        else:
+            yield (
+                "Read `result.data` for the whole response. "
+                "Request failures raise [YahooError](../errors.md)."
+            )
+
+
+def public_methods(cls):
+    return {
+        name
+        for name, value in vars(cls).items()
+        if not name.startswith("_") and inspect.isfunction(value)
+    }
+
+
+def on_files(files, config):
+    if config.extra.get("archive"):
+        return
+    owners = {
+        name: cls
+        for cls in (Client, Result, HistoryResult)
+        for name in public_methods(cls)
+    }
+    documented = [name for methods in GROUPS.values() for name in methods]
+    if set(documented) != set(owners) or len(documented) != len(owners):
+        raise ValueError(
+            f"Check duplicate or missing API entries: {set(owners) ^ set(documented)}"
+        )
+    if public_methods(Client) != public_methods(AsyncClient):
+        raise ValueError("AsyncClient methods differ from Client")
+    if (
+        inspect.signature(Client).parameters.keys()
+        != inspect.signature(AsyncClient).parameters.keys()
+    ):
+        raise ValueError("AsyncClient configuration differs from Client")
+
+    def add(uri, content):
+        files.append(File.generated(config, uri, content=content + "\n"))
+
+    index = [
+        f"# yahooquery {VERSION} API reference",
+        "Use an instance of [Client or AsyncClient](guide/configuration.md). "
+        "Both accept the same method arguments. Await async methods including close. "
+        "Result methods are synchronous.",
+        "## Clients",
+        *(f"`{cls.__name__}{inspect.signature(cls)}`" for cls in (Client, AsyncClient)),
+        "Use a curl_cffi Session for Client and AsyncSession for AsyncClient.",
+        argument_table("Client", inspect.signature(Client)),
+        "## Inputs",
+        "Arguments after `*` are keyword-only. "
+        "`Names` accepts a string or an iterable of strings. "
+        "`Date` accepts ISO strings, dates, datetimes or Unix seconds. "
+        "Pass a list for multi-word research filters. "
+        "Filter labels within one field use OR. "
+        "Different fields use AND.",
+        "## Results",
+        "Symbol requests return `Result` with `data` and `errors` keyed by symbol. "
+        "Screens use the requested screen key. Search and market listings return "
+        "one payload in `data`. See [errors and retries](errors.md). "
+        "`HistoryResult` adds `interval` and "
+        "[with_trade_dates](api/with_trade_dates.md). "
+        "All results support [local conversion](guide/frames.md).",
+        "## Summary modules",
+        choices(sorted(MODULES_DICT)),
+        "See the [financial metric catalog](api/metrics.md) "
+        "and [predefined screens](api/screens.md).",
+    ]
+    navigation = [{"API overview": "api.md"}]
+    for group, methods in GROUPS.items():
+        links, pages = [], []
+        for name, (description, data) in methods.items():
+            uri = f"api/{name}.md"
+            sections = method_page(
+                owners[name], name, description, data, group == "Subscriber methods"
+            )
+            add(uri, "\n\n".join(sections))
+            links.append(f"- [`{name}`]({uri}) — {description}")
+            pages.append({name: uri})
+        navigation.append({group: pages})
+        index.extend([f"## {group}", "\n".join(links)])
+    add("api.md", "\n\n".join(index))
+    metrics = [
+        "# Financial metric names",
+        "Pass a metric name to `metrics` without a period prefix. "
+        "Yahoo IDs identify the underlying series. Availability varies by instrument. "
+        "See [financial statements](../guide/financials.md).",
+    ]
+    for statement, fields in FINANCIAL_FIELDS.items():
+        metrics.extend(
+            [
+                f"## {statement}",
+                "| Metric | Yahoo ID |\n| --- | --- |\n"
+                + "\n".join(
+                    f"| `{key}` | `{value}` |" for key, value in sorted(fields.items())
+                ),
+            ]
+        )
+    add("api/metrics.md", "\n\n".join(metrics))
+    add(
+        "api/screens.md",
+        "# Predefined screens\n\nUse a name with [screeners](screeners.md). "
+        "Yahoo can change access and availability.\n\n| Name | Title |\n| --- | --- |\n"
+        + "\n".join(
+            f"| `{name}` | {screen['title']} |"
+            for name, screen in sorted(SCREENERS.items())
+        ),
+    )
+    navigation.extend(
+        [
+            {"Financial metrics": "api/metrics.md"},
+            {"Predefined screens": "api/screens.md"},
+        ]
+    )
+    for entry in config.nav:
+        if "API reference" in entry:
+            entry["API reference"] = navigation
+
+
+def on_nav(nav, config, files):
+    """Mirror published pages so relative links work in Markdown too."""
+    site = Path(config.site_dir)
+    version = config.extra.get("archive", VERSION)
+    index = [f"# yahooquery {version}", ""]
+    if not config.extra.get("archive"):
+        index.extend(
+            [
+                "Choose Client for synchronous calls or await AsyncClient methods. "
+                "Check result.errors before conversion. Ticker belongs to 2.x.",
+                "",
+            ]
+        )
+    index.extend(["## Documentation", ""])
+    full = []
+    for page in nav.pages:
+        uri = page.file.src_uri
+        source = page.file.content_string
+        target = site / uri
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(source, encoding="utf-8")
+        title = page.title or target.stem.replace("_", " ").title()
+        if uri == "guide/index.md" and not page.title:
+            title = "Ticker, Screener and Research"
+        if uri == "index.md":
+            title = f"Getting started with yahooquery {version}"
+        if uri == "api.md":
+            index.extend(["", "## API reference", ""])
+        if uri == "guide/migration.md":
+            index.extend(["", "## Migration and behavior", ""])
+        index.append(f"- [{title}]({config.site_url}{uri})")
+        if uri != "release_notes.md":
+            full.append(source)
+    (site / "llms.txt").write_text("\n".join(index) + "\n", encoding="utf-8")
+    (site / "llms-full.txt").write_text("\n\n".join(full), encoding="utf-8")

@@ -1,0 +1,161 @@
+# Types, call signatures, defaults and required flags come from the Python API.
+arguments:
+  country: Choose the language and region for Yahoo requests. Country names are case-insensitive.
+  timeout: Maximum seconds per HTTP attempt. Use a positive finite number.
+  workers: Maximum simultaneous HTTP requests on this client. Use a positive integer.
+  retries: Extra attempts after a transient failure. Zero disables retries. An authentication refresh has a separate budget.
+  session: Supply a configured curl_cffi session or let the client own one. Close an injected session yourself.
+  symbols: One ticker, comma- or space-separated tickers, or an iterable. Keys are uppercase in first-seen order.
+  modules: Request these summary modules together per symbol. A response can contain a subset.
+  formatted: Keep Yahoo display objects with raw, fmt and longFmt values. The default unwraps numbers and recognized dates.
+  period: Lookback range. Either explicit date bound takes precedence.
+  interval: Time between bars. Yahoo limits intraday lookback.
+  start: Inclusive lower bound. With end alone, history and financial series start at 1942-01-01.
+  news.start: Keep articles published at or after this time. Applies locally to the retrieved articles only.
+  end: Exclusive upper bound. History and financial series default to the time of the request when only start is given.
+  prepost: Include available premarket and after-hours bars.
+  adjust: Scale open, high and low by adjusted close divided by close. Replace close and remove adjclose. Requires adjusted prices.
+  events: Select one name or an iterable. Omit to include all three. None or an empty list requests prices only. Use div for dividends and split for splits.
+  expiration: One exact contract expiration in UTC. Omit for all available dates.
+  statement: Select the default metric set. Explicit metrics can span statements on financials().
+  frequency: Reporting period. None selects quarterly for valuation and annual otherwise. Monthly data is limited. Balance sheets have no trailing period.
+  metrics: Select readable names without frequency prefixes. Statement shortcuts restrict names to their own catalog.
+  trailing: Add trailing observations for eligible fields. Balance sheet fields are skipped.
+  premium: Request the subscriber route using an authorized session. Subscriber responses have not been verified.
+  guidance_only: Limit the result to corporate guidance instead of all configured event topics.
+  screens: One or more predefined names or UUIDs. Separate names with spaces or commas, or supply an iterable.
+  limit: Maximum rows to retrieve. Use a positive integer. Applies separately to each screen or symbol.
+  offset: Number of rows to skip before the first result. Use a non-negative integer.
+  report_type: Match a report category.
+  sector: Match Yahoo sector names.
+  investment_rating: Match a research investment rating.
+  term: Match the time horizon of a trade idea.
+  trend: Match a trade direction.
+  kind: Select one event category. Earnings use the client’s region.
+  query: Nonempty search text, such as a company name or ticker.
+  quotes_count: Maximum quote matches. Use zero to omit quotes.
+  news_count: Maximum news matches. Use zero to omit articles.
+  reports_count: Maximum reports to request with the symbol’s insights. Zero requests none.
+  report_id: Report identifier from a reports() listing.
+  idea_id: Idea identifier from a trade_ideas() listing.
+  drilldown: Request the detailed value analysis instead of the portal view.
+  section: Select a nested object or list by dotted path. Missing or null sections contribute no rows.
+  layout: Keep long rows or pivot financial metrics into columns. Wide requires a financial result without a section.
+  allow_partial: Include successful keys when others failed. The default raises YahooError if errors exist.
+  calendar: Session calendar shared by all symbols in this intraday result.
+  trade_calendar: Optional calendar for rolling a session label forward to an eligible trade date.
+
+# Each entry supplies a purpose and the shape of the returned data.
+groups:
+  Prices and history:
+    history:
+      - Fetch historical prices and volume for one or more instruments.
+      - |
+        Each symbol maps to a list of bars in timestamp order. A daily bar can include open, high, low, close, volume, adjclose and selected events. Intraday bars can share a local date. Use symbol and UTC timestamp as the key.
+
+        Illustrative record from `result.to_records()`, with some fields omitted.
+
+        ```text
+        {'symbol': 'AAPL', 'date': datetime.date(2025, 1, 2),
+         'timestamp': datetime.datetime(2025, 1, 2, 14, 30, tzinfo=datetime.timezone.utc),
+         'exchangeTimezone': 'America/New_York', 'close': 100.25, 'volume': 12000}
+        ```
+
+        See [price history](../guide/history.md) and [trading sessions](../dates.md).
+    dividends:
+      - Retrieve cash dividends from daily history.
+      - Each symbol maps to a list of date and dividends pairs. A symbol with no payouts has an empty list.
+    quotes:
+      - Fetch current quotes in batches.
+      - One dictionary per symbol. Common fields include regularMarketPrice, regularMarketTime, currency and quoteType. Missing symbols appear in errors.
+    validate:
+      - Ask Yahoo which ticker symbols it recognizes.
+      - 'Each symbol maps to a dictionary such as `{"valid": true}` in JSON. A false flag is a successful result. An omitted flag is an error.'
+    options:
+      - Fetch option contracts across one expiration or the whole chain.
+      - Each symbol maps to a list of contracts. Rows include optionType (calls or puts), expiration, strike and contractSymbol when supplied. Dates are UTC datetimes.
+    close:
+      - Release client-owned connections and finish synchronous worker shutdown.
+      - Returns None. Repeated close calls are safe. Later requests on this client raise SessionError. Injected sessions remain open.
+  Statements and events:
+    financials:
+      - Fetch one statement, all statements or a custom set of financial metrics.
+      - &statement Each symbol maps to observations with metric, asOfDate, periodType and available currency, reportedValue and restatedValue fields. Use layout="wide" during conversion for metric columns. See [financial layouts](../guide/financials.md).
+    income_statement:
+      - Retrieve revenue, earnings and other income statement observations.
+      - *statement
+    balance_sheet:
+      - Retrieve point-in-time assets, liabilities and equity.
+      - *statement
+    cash_flow:
+      - Retrieve operating, investing and financing cash flows.
+      - *statement
+    valuation_measures:
+      - Retrieve valuation history, including market capitalization and valuation multiples.
+      - *statement
+    corporate_events:
+      - Fetch significant developments or guidance for each company.
+      - Each symbol maps to event observations. Inspect metric for the topic and sourceDate for the source date.
+  Company and market data:
+    summary: [Fetch several Yahoo modules in one request per symbol., 'Each symbol maps to module names and their values. Select a section with `result.to_records("price")` or inspect result.data for the modules present.']
+    price: [Retrieve the current price module., One price dictionary per symbol from `price`. Market price and currency depend on the instrument.]
+    key_stats: [Retrieve key statistics., One `defaultKeyStatistics` dictionary per symbol.]
+    asset_profile: [Look up the company and its business., One `assetProfile` dictionary per symbol with available industry and company details.]
+    company_officers: [List company officers., Officer records per symbol from `assetProfile.companyOfficers`.]
+    calendar_events: [Get upcoming company events., One `calendarEvents` object per symbol with available earnings and dividend dates.]
+    earnings: [Fetch company earnings summaries., One `earnings` object per symbol with nested chart data where available.]
+    earning_history: [Compare actual earnings with estimates., A list per symbol from `earningsHistory.history`.]
+    earnings_trend: [Get earnings estimates by period., A list per symbol from `earningsTrend.trend`.]
+    esg_scores: [Request the ESG snapshot where Yahoo provides it., 'One `esgScores` object per symbol when available. Historical ESG charts and peer series are unavailable through this method.']
+    financial_data: [Get a current financial snapshot., One `financialData` dictionary per symbol. Use financials() for period-by-period observations.]
+    index_trend: [Read benchmark index trends., One `indexTrend` object per symbol.]
+    industry_trend: [Read industry trends., One `industryTrend` object per symbol.]
+    major_holders: [Get an ownership breakdown., One `majorHoldersBreakdown` dictionary per symbol.]
+    page_views: [Request page view statistics., One `pageViews` object per symbol where available.]
+    quote_type: [Look up instrument type and listing metadata., One `quoteType` dictionary per symbol.]
+    share_purchase_activity: [Get a net share purchase summary., One `netSharePurchaseActivity` object per symbol.]
+    summary_detail: [Read quote summary statistics., One `summaryDetail` object per symbol.]
+    summary_profile: [Read company profile details., One `summaryProfile` object per symbol.]
+    grading_history: [Get analyst upgrades and downgrades., A list per symbol from `upgradeDowngradeHistory.history`.]
+    insider_holders: [List insider holdings., A list per symbol from `insiderHolders.holders`.]
+    insider_transactions: [List insider trades., A list per symbol from `insiderTransactions.transactions`.]
+    institution_ownership: [List institutional holdings., A list per symbol from `institutionOwnership.ownershipList`.]
+    recommendation_trend: [Read changes in analyst recommendations., A list per symbol from `recommendationTrend.trend`.]
+    sec_filings: [List available SEC filings., A list per symbol from `secFilings.filings`.]
+    recommendations: [Find related instruments., One dictionary per symbol. Select `recommendedSymbols` for a table of related tickers.]
+    insights: [Request Yahoo insights and related research., One insights dictionary per symbol. The available sections depend on Yahoo and the account.]
+  Funds:
+    fund_ownership: [Find funds holding a company’s shares., A list per company from `fundOwnership.ownershipList`.]
+    fund_performance: [Read fund performance., One `fundPerformance` object per fund.]
+    fund_profile: [Get fund profile and fee information., One `fundProfile` object per fund.]
+    fund_holding_info: [Get the full portfolio breakdown., One `topHoldings` dictionary per fund.]
+    fund_top_holdings: [List the largest positions., 'A list per fund from `topHoldings.holdings`. In a table, sourceSymbol identifies a holding when it differs from the fund.']
+    fund_bond_holdings: [Get bond portfolio statistics., The `topHoldings.bondHoldings` section per fund.]
+    fund_equity_holdings: [Get equity portfolio statistics., The `topHoldings.equityHoldings` section per fund.]
+    fund_bond_ratings: [Read bond rating weights., The `topHoldings.bondRatings` section per fund.]
+    fund_sector_weightings: [Read sector weights., The `topHoldings.sectorWeightings` section per fund.]
+    fund_category_holdings: [Get weights by asset class., A dictionary per fund containing fields of `topHoldings` whose names end in Position.]
+  Screening and discovery:
+    screeners: [Run predefined screens., 'Each requested screen name or UUID maps to quote records. Converted rows include screen, one-based rank and symbol. Failures use the requested screen key.']
+    calendar: [Find earnings announcements or market events in a date range., 'A list of records with ticker, startdatetime and companyshortname where available.']
+    search: [Search Yahoo Finance by name or ticker., 'A mapping. Choose `result.to_records("quotes")` or `result.to_records("news")` for a table.']
+    news: [Get recent articles for each symbol., 'A list of articles per symbol. The time filter applies after fetching up to limit articles, so older items can be absent.']
+    currencies: [List currencies., A list of currency records with symbol and available shortName and longName fields.]
+    exchanges: [Read Yahoo’s exchange and ticker suffix table., A list of exchange records including Suffix.]
+    market_summary: [Get a market snapshot for the configured locale., A list of quote records with symbol and market details.]
+    trending: [Get popular tickers in the configured region., A list of records keyed by a symbol field.]
+    reports: [Search research report listings., 'A list of report records. Look for id, report_title, report_date and ticker. Public listings may omit subscriber fields.']
+    trade_ideas: [Search trade ideas., 'A list of ideas with id, ticker, startdatetime and trade_idea_title when supplied. Public listings cover active ideas.']
+  Subscriber methods:
+    report: [Request the full report for a listing., The report overlay supplied by Yahoo in result.data.]
+    trade_idea: [Request the details of a trade idea., The idea overlay supplied by Yahoo in result.data.]
+    company_360: [Request the company overview., Yahoo’s company snapshot and related modules per symbol.]
+    technical_events: [Request technical events., Yahoo’s technical event payload per symbol.]
+    portal: [Request subscriber portal content., Yahoo’s portal payload per symbol.]
+    fair_value: [Request valuation estimates., Yahoo’s fair value payload per symbol.]
+    value_analyzer: [Request a detailed or summary valuation analysis., Yahoo’s value analysis payload per symbol.]
+  Result methods:
+    to_records: [Convert a completed result to Python rows., A list of dictionaries. No DataFrame library is required.]
+    to_pandas: [Build a pandas DataFrame locally., 'A pandas DataFrame with ordinary columns. Install `yahooquery[pandas]`.']
+    to_polars: [Build a Polars DataFrame locally., 'A Polars DataFrame with ordinary columns. Install `yahooquery[polars]`.']
+    with_trade_dates: [Label intraday bars by trading session., 'A new Result preserves errors and original timestamps. It adds tradeDate or None outside sessions. Requires `yahooquery[calendars]`. See [trading sessions](../dates.md).']

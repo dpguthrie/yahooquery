@@ -1,0 +1,258 @@
+"""Chart window planning and conversion of parallel arrays to price bars."""
+
+from __future__ import annotations
+
+import time
+from collections import defaultdict
+from collections.abc import Iterable, Iterator
+from datetime import date, datetime, timezone
+from math import isfinite
+from typing import Literal, TypedDict, Union
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from ._trade_dates import trade_dates
+from .constants import INTERVALS, PERIODS
+from .data import Date, bounds
+from .result import Result
+from .transport import ResponseError, mapping, single
+
+WEEK = 7 * 86400
+
+
+HistoryEvent = Literal["dividends", "splits", "capitalGains", "div", "split"]
+Events = Union[HistoryEvent, Iterable[HistoryEvent], None]
+ALL_EVENTS: tuple[HistoryEvent, ...] = ("dividends", "splits", "capitalGains")
+EVENT_CODES = {"dividends": "div", "splits": "split", "capitalGains": "capitalGains"}
+
+
+def select_events(events: Events) -> tuple[str, ...]:
+    """Resolve input once so generators work across all windows and symbols."""
+    if events is None:
+        return ()
+    if isinstance(events, str):
+        events = [events]
+    if not isinstance(events, Iterable):
+        raise ValueError("Expected an event name, iterable of names or None")
+    selected = set()
+    for event in events:
+        if not isinstance(event, str) or event not in ("div", "split", *ALL_EVENTS):
+            raise ValueError(f"Unknown event {event!r}. Choose from {ALL_EVENTS}")
+        selected.add(EVENT_CODES.get(event, event))
+    return tuple(name for name, code in EVENT_CODES.items() if code in selected)
+
+
+class HistoryResult(Result[dict[str, list[dict]]]):
+    """History bars with optional local trading-session labels."""
+
+    def __init__(self, result: Result[dict[str, list[dict]]], interval: str):
+        super().__init__(result.data, result.errors, "symbol", result._schema)
+        self.interval = interval
+
+    def with_trade_dates(
+        self, calendar: str, *, trade_calendar: str | None = None
+    ) -> Result[dict[str, list[dict]]]:
+        """Add tradeDate for intraday bars sharing a pandas_market_calendars schedule.
+
+        Optionally roll session dates to the next valid day in trade_calendar.
+        Rows outside scheduled hours have a null tradeDate.
+        """
+        if not self.interval.endswith(("m", "h")):
+            raise ValueError("with_trade_dates() requires an intraday interval")
+        stamps = {row["timestamp"] for bars in self.data.values() for row in bars}
+        labels = trade_dates(stamps, calendar, trade_calendar)
+        data = {
+            symbol: [dict(row, tradeDate=labels[row["timestamp"]]) for row in bars]
+            for symbol, bars in self.data.items()
+        }
+        return Result(
+            data, self.errors.copy(), "symbol", {**self._schema, "tradeDate": date}
+        )
+
+
+class ChartWindow(TypedDict, total=False):
+    range: str
+    period1: int
+    period2: int
+
+
+def windows(
+    period: str, interval: str, start: Date | None, end: Date | None
+) -> Iterator[ChartWindow]:
+    if interval not in INTERVALS:
+        raise ValueError(f"Unsupported interval: {interval}")
+    # Yahoo can silently downsample range=max to monthly or quarterly bars.
+    if start is not None or end is not None or period == "max":
+        first, last = bounds(start, end)
+    elif interval == "1m" and period in {"1mo", "30d"}:
+        last = int(time.time())
+        first = last - (4 * WEEK if period == "1mo" else 30 * 86400)
+    else:
+        if period not in PERIODS:
+            raise ValueError(f"Unsupported period: {period}")
+        yield {"range": period}
+        return
+    if interval != "1m":
+        yield {"period1": first, "period2": last}
+        return
+    if last - first > 30 * 86400:
+        raise ValueError("Minute history requires a window of at most 30 days")
+    for left in range(first, last, WEEK):
+        yield {"period1": left, "period2": min(last, left + WEEK)}
+
+
+BAR_SCHEMA = {
+    "date": date,
+    "timestamp": datetime,
+    "exchangeTimezone": str,
+    "open": float,
+    "high": float,
+    "low": float,
+    "close": float,
+    "volume": int,
+    "adjclose": float,
+    "dividends": float,
+    "splits": float,
+    "capitalGains": float,
+}
+
+
+def _adjust(row: dict) -> None:
+    close = row.get("close")
+    adjusted = row.pop("adjclose")
+    if close is None and adjusted is None:
+        return
+    if not close or adjusted is None:
+        raise ResponseError("Cannot adjust a bar with missing prices or zero close")
+    for key in ("open", "high", "low"):
+        if row.get(key) is not None:
+            row[key] *= adjusted / close
+    row["close"] = adjusted
+
+
+def _utc(stamp: int) -> datetime:
+    if type(stamp) is not int:
+        raise ResponseError("Invalid chart timestamp")
+    try:
+        return datetime.fromtimestamp(stamp, timezone.utc)
+    except (ValueError, OverflowError, OSError) as exc:
+        raise ResponseError("Invalid chart timestamp") from exc
+
+
+def _local_day(timestamp: datetime, zone: ZoneInfo) -> date:
+    # Yahoo already dates daily bars. A time of day alone cannot identify a session.
+    try:
+        return timestamp.astimezone(zone).date()
+    except OverflowError as exc:
+        raise ResponseError("Invalid local chart date") from exc
+
+
+def _number(value: object, field: str) -> int | float:
+    if type(value) is int or (isinstance(value, float) and isfinite(value)):
+        return value
+    raise ResponseError(f"Invalid numeric value for {field}")
+
+
+def _columns(data: dict, count: int, adjust: bool) -> dict[str, list]:
+    indicators = mapping(data.get("indicators"), "indicators")
+    columns = {**single(indicators.get("quote")), **single(indicators.get("adjclose"))}
+    if not columns:
+        raise ResponseError("Missing chart prices")
+    for field, values in columns.items():
+        if not isinstance(values, list) or len(values) != count:
+            raise ResponseError("Chart timestamps and price arrays disagree")
+        for value in values:
+            if value is not None:
+                _number(value, field)
+                if field == "volume" and type(value) is not int:
+                    raise ResponseError("Invalid chart volume")
+    if adjust and "adjclose" not in columns:
+        raise ResponseError("Adjusted close unavailable for this interval")
+    return columns
+
+
+def chart_rows(
+    data: dict, *, interval: str, adjust: bool, events: tuple[str, ...] = ALL_EVENTS
+) -> list[dict]:
+    meta = mapping(data.get("meta", {}), "chart metadata")
+    actual = meta.get("dataGranularity")
+    if (
+        actual is not None
+        and actual != interval
+        and not (interval in ("1h", "60m") and actual in ("1h", "60m"))
+    ):
+        raise ResponseError(f"Requested {interval} bars, got {actual}")
+    timestamps = data.get("timestamp")
+    if timestamps is None or timestamps == []:
+        return []
+    if not isinstance(timestamps, list):
+        raise ResponseError("Expected a chart timestamp array")
+    columns = _columns(data, len(timestamps), adjust)
+    try:
+        zone = ZoneInfo(meta.get("exchangeTimezoneName") or "UTC")
+    except (ZoneInfoNotFoundError, ValueError, TypeError) as exc:
+        raise ResponseError("Unknown exchange time zone") from exc
+    rows = []
+    for i, stamp in enumerate(timestamps):
+        timestamp = _utc(stamp)
+        row = {key: values[i] for key, values in columns.items()}
+        if adjust:
+            _adjust(row)
+        rows.append(
+            dict(
+                row,
+                date=_local_day(timestamp, zone),
+                timestamp=timestamp,
+                exchangeTimezone=zone.key,
+            )
+        )
+    if events and data.get("events") is not None:
+        actions = mapping(data["events"], "events")
+        _add_events(
+            rows,
+            {key: actions[key] for key in events if key in actions},
+            zone,
+            interval,
+        )
+    return rows
+
+
+def _action(kind: str, event: dict) -> float | int | None:
+    if kind != "splits":
+        return _number(event.get("amount"), kind)
+    denominator = _number(event.get("denominator"), "split denominator")
+    numerator = _number(event.get("numerator"), "split numerator")
+    return numerator / denominator if denominator else None
+
+
+def _add_events(rows: list[dict], events: dict, zone: ZoneInfo, interval: str) -> None:
+    by_stamp = {row["timestamp"]: row for row in rows}
+    by_day: dict[date, list[dict]] = defaultdict(list)
+    if interval == "1d":
+        for bar in rows:
+            by_day[bar["date"]].append(bar)
+    for kind, entries in events.items():
+        for key, event in mapping(entries, kind).items():
+            try:
+                stamp = _utc(int(key))
+            except (ValueError, TypeError, OverflowError) as exc:
+                raise ResponseError(f"Invalid timestamp for {kind}") from exc
+            value = _action(kind, mapping(event, kind))
+            # For weekly/monthly bars the key is the bar time, not event["date"].
+            row = by_stamp.get(stamp)
+            if row is None and by_day:
+                matches = by_day.get(_local_day(stamp, zone), [])
+                if len(matches) > 1:
+                    raise ResponseError(f"Ambiguous daily bar for {kind}")
+                row = matches[0] if matches else None
+            if row is not None:
+                if kind in row:
+                    raise ResponseError(f"Multiple {kind} for {row['timestamp']}")
+                row[kind] = value
+
+
+def merge_bars(bars: dict[datetime, dict], rows: list[dict]) -> None:
+    """Adjacent minute requests may repeat the same boundary bar."""
+    for row in rows:
+        stamp = row["timestamp"]
+        if bars.setdefault(stamp, row) != row:
+            raise ResponseError(f"Conflicting chart bars for {stamp}")
