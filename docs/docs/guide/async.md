@@ -9,7 +9,7 @@ from yahooquery import AsyncClient
 
 async def main():
     symbols = ["AAPL", "MSFT", "AMZN", "GOOG", "JPM"]
-    async with AsyncClient(workers=5) as client:
+    async with AsyncClient() as client:
         bars = await client.history(symbols, period="1mo")
         prices, income = await asyncio.gather(
             client.price(symbols),
@@ -32,3 +32,51 @@ Keep the imports and function definition. Replace the final `asyncio.run(main())
 The default limit of four applies to simultaneous HTTP requests across the async client, including concurrent calls. A higher limit can increase exposure to Yahoo rate limits. History windows and financial chunks for a single symbol stay sequential. Cancelling a multi-symbol call cancels and drains the workers belonging to it. Per-symbol failures still appear in `result.errors`.
 
 Await the fetch before converting. For example, `df = (await client.history(symbols)).to_polars()` works inside the context. All conversions run synchronously on local data. Large conversions can occupy the event loop.
+
+## Reuse a client in FastAPI
+
+Create one `AsyncClient` for the [FastAPI lifespan](https://fastapi.tiangolo.com/advanced/events/). Each request borrows the client from [lifespan state](https://www.starlette.io/lifespan/). On shutdown, leaving `async with` closes the client. Keep it open between requests.
+
+This example uses Python 3.12. Install the dependencies in a virtual environment.
+
+```sh
+python -m pip install yahooquery fastapi uvicorn
+```
+
+Save this as `app.py`.
+
+```python
+from contextlib import asynccontextmanager
+from typing import Annotated
+
+from fastapi import FastAPI, HTTPException, Path, Request
+from yahooquery import AsyncClient, YahooError
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    async with AsyncClient() as client:
+        yield {"finance": client}
+
+
+app = FastAPI(lifespan=lifespan)
+
+
+@app.get("/history/{symbol}")
+async def history(
+    request: Request,
+    symbol: Annotated[str, Path(pattern=r"^[A-Za-z0-9^][A-Za-z0-9.^=-]{0,31}$")],
+):
+    client: AsyncClient = request.state.finance
+    try:
+        bars = await client.history(symbol, period="5d")
+        return bars.to_records()
+    except YahooError as exc:
+        raise HTTPException(status_code=502, detail="Price history unavailable") from exc
+```
+
+Run `python -m uvicorn app:app` and open `http://127.0.0.1:8000/history/AAPL`. The route accepts one ticker, including symbols such as `BRK-B` or `^GSPC`. FastAPI serializes the dates and timestamps in the returned records. An empty history returns `[]`. A request failure or a symbol error during conversion returns HTTP 502.
+
+FastAPI runs the event loop. Call `await` directly in the route. Each Uvicorn worker process has its own client and concurrency limit. With two processes and the default of four simultaneous Yahoo requests per client, the application can send up to eight at once.
+
+For [lifespan tests](https://fastapi.tiangolo.com/advanced/testing-events/), import `TestClient` from `fastapi.testclient`. Use `with TestClient(app) as api:` so startup and shutdown run during the test.

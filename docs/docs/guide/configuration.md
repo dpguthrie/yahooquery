@@ -40,7 +40,7 @@ async def main():
 asyncio.run(main())
 ```
 
-Use one event loop per client. In a notebook with a running loop, replace the last line with `await main()`. Outside a context manager, use `await client.close()`. See [async applications](async.md) for concurrent calls and cancellation.
+Use one event loop per client. In a notebook with a running loop, replace the last line with `await main()`. Outside a context manager, use `await client.close()`. See [async applications](async.md) for concurrent calls and cancellation, or [reuse a client in FastAPI](async.md#reuse-a-client-in-fastapi) for startup, request handling and shutdown.
 
 ## Bring an existing session
 
