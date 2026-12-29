@@ -90,15 +90,13 @@ def single(result: Any) -> dict:
 class Connection:
     sleep = staticmethod(time.sleep)
 
-    def __init__(self, session: requests.Session | None, workers: int):
+    def __init__(self, session: requests.Session | None, workers: int, options: dict):
         self.owned = session is None
         self.lock = Lock()
         self.probe = Lock()
         self.slots = BoundedSemaphore(workers)
         self._closed = False
-        self._session = (
-            requests.Session(impersonate="chrome") if session is None else session
-        )
+        self._session = requests.Session(**options) if session is None else session
 
     def request(self, method, url, **kwargs):
         if self._closed:
@@ -116,13 +114,15 @@ class Connection:
 class AsyncConnection:
     sleep = staticmethod(asyncio.sleep)
 
-    def __init__(self, session: requests.AsyncSession | None, workers: int):
+    def __init__(
+        self, session: requests.AsyncSession | None, workers: int, options: dict
+    ):
         self.owned = session is None
         self._session = session
         self._workers = workers
+        self._options = options
         self._closed = False
 
-    # Python 3.9 binds asyncio primitives to the loop at construction.
     @cached_property
     def lock(self):
         return asyncio.Lock()
@@ -140,7 +140,7 @@ class AsyncConnection:
             raise SessionError("Client is closed")
         if self._session is None:
             self._session = requests.AsyncSession(
-                impersonate="chrome", max_clients=self._workers
+                max_clients=self._workers, **self._options
             )
         return await self._session.request(method, url, **kwargs)
 

@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 
@@ -91,7 +91,7 @@ def test_share_observations(session):
     assert [(row["observation"], row["shares_out"]) for row in r.to_records()] == list(
         enumerate([3, 3, 4, None])
     )
-    assert r.data["A"][0]["timestamp"].tzinfo is timezone.utc
+    assert r.data["A"][0]["timestamp"].tzinfo is UTC
     assert "type" not in session.request.call_args.kwargs["params"]
 
 
@@ -180,9 +180,7 @@ def test_explicit_eps(session):
         dict(basis="non_gaap"),
         [reply(text="test"), envelope("quoteSummary", [data])],
     )
-    assert result.to_records()[0]["quarter"] == datetime(
-        1970, 1, 1, tzinfo=timezone.utc
-    )
+    assert result.to_records()[0]["quarter"] == datetime(1970, 1, 1, tzinfo=UTC)
     assert (
         session.request.call_args.kwargs["params"]["modules"]
         == "earningsHistoryNonGaap"

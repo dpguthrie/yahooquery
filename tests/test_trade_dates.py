@@ -1,6 +1,6 @@
 import asyncio
 import sys
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from unittest.mock import AsyncMock
 
 import pytest
@@ -12,8 +12,7 @@ from .conftest import chart, envelope
 
 def bars_at(*times):
     stamps = [
-        int(datetime.fromisoformat(t).replace(tzinfo=timezone.utc).timestamp())
-        for t in times
+        int(datetime.fromisoformat(t).replace(tzinfo=UTC).timestamp()) for t in times
     ]
     return envelope("chart", [chart(stamps, close=[10] * len(stamps))])
 

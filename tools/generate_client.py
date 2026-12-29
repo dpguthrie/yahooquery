@@ -11,6 +11,7 @@ REPLACEMENTS = {
     "AsyncSession": "Session",
     "AsyncTransport": "Transport",
     "AsyncConnection": "Connection",
+    "AsyncEventHooks": "EventHooks",
     "AsyncFetch": "Fetch",
     "AsyncScheduler": "Scheduler",
     "async_endpoints": "endpoints",

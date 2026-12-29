@@ -4,7 +4,7 @@ Each bar retains its UTC `timestamp` and `exchangeTimezone`. The `date` column i
 
 ## Intraday trade dates
 
-Run `python -m pip install 'yahooquery[calendars]'` on Python 3.10 or later. This extra installs [pandas_market_calendars](https://pandas-market-calendars.readthedocs.io/en/latest/usage.html) and pandas. Install `yahooquery[calendars,polars]` for Polars output. Ordinary history and Polars conversion alone still work without pandas.
+Run `python -m pip install 'yahooquery[calendars]'`. This extra installs [pandas_market_calendars](https://pandas-market-calendars.readthedocs.io/en/latest/usage.html) and pandas. Install `yahooquery[calendars,polars]` for Polars output. Ordinary history and Polars conversion alone still work without pandas.
 
 `history()` returns a `yq.HistoryResult`, a `yq.Result` with a local `with_trade_dates(calendar, *, trade_calendar=None)` method. It accepts names from `pandas_market_calendars.get_calendar_names()`. Choose a calendar that matches every instrument in the call. Fetch instruments with different schedules separately.
 

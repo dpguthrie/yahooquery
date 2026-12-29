@@ -1,4 +1,4 @@
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from threading import Event
 
 import pytest
@@ -113,7 +113,7 @@ def test_summary_sections(session, client):
         {"symbol": "L&TFH.NS", "name": "A"}
     ]
     assert r.data["L&TFH.NS"]["calendarEvents"]["earningsDate"] == [
-        datetime(1970, 1, 1, 0, 1, 1, tzinfo=timezone.utc),
+        datetime(1970, 1, 1, 0, 1, 1, tzinfo=UTC),
         636977076120,
     ]
     assert data["calendarEvents"]["earningsDate"][0] == {"raw": 61}
@@ -182,7 +182,7 @@ def test_options_incomplete(session, client):
     r = client.options("X")
     assert r.data["X"] == [
         {
-            "expiration": datetime(1970, 1, 1, tzinfo=timezone.utc),
+            "expiration": datetime(1970, 1, 1, tzinfo=UTC),
             "strike": 5,
             "optionType": "puts",
         }

@@ -26,8 +26,8 @@ make typecheck
 make test_with_warnings
 uv run --locked --extra dev python docs/build.py
 uv build --out-dir dist/check
-python3 tools/check_wheel.py dist/check/*.whl --python 3.9
-python3 tools/check_wheel.py dist/check/*.whl --python 3.10 --extras calendars
+python3 tools/check_wheel.py dist/check/*.whl --python 3.11
+python3 tools/check_wheel.py dist/check/*.whl --python 3.11 --extras calendars
 python3 tools/check_wheel.py dist/check/*.whl --python 3.11 --extras polars
 python3 tools/check_wheel.py dist/check/*.whl --python 3.12 --extras calendars,pandas,polars
 python3 tools/check_wheel.py dist/check/*.whl --python 3.13 --extras pandas

@@ -1,7 +1,7 @@
 """Regression cases from the second 3.0 implementation review."""
 
 import asyncio
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from unittest.mock import AsyncMock
 
 import pytest
@@ -123,7 +123,7 @@ def test_bad_chart_is_local(damage, client, session):
 
 
 def test_late_bar_uses_exchange_date(client, session):
-    t = datetime(2024, 3, 8, 21, 0, tzinfo=timezone.utc)
+    t = datetime(2024, 3, 8, 21, 0, tzinfo=UTC)
     session.request.return_value = envelope(
         "chart", [chart([int(t.timestamp())], close=[1])]
     )

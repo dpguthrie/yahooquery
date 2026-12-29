@@ -30,7 +30,7 @@ Keep the imports and function definition. Replace the final `asyncio.run(main())
 
 ## Control concurrency
 
-The default limit of four applies to simultaneous HTTP requests across the async client, including concurrent calls. A higher limit can increase exposure to Yahoo rate limits. History windows and financial chunks for a single symbol stay sequential. Cancelling a multi-symbol call cancels and drains the workers belonging to it. Per-symbol failures still appear in `result.errors`.
+The default limit of four applies to simultaneous HTTP requests across the async client, including concurrent calls. A higher limit can increase exposure to Yahoo rate limits. Use [max_requests_per_second](configuration.md#pace-requests) to space out requests and [async hooks](observability.md#observe-async-requests) to track retries. History windows and financial chunks for a single symbol stay sequential. Cancelling a multi-symbol call cancels and drains the workers belonging to it. Per-symbol failures still appear in `result.errors`.
 
 Await the fetch before converting. For example, `df = (await client.history(symbols)).to_polars()` works inside the context. All conversions run synchronously on local data. Large conversions can occupy the event loop.
 

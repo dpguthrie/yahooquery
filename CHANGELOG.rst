@@ -1,6 +1,14 @@
 Change Log
 ==========
 
+3.2.0
+-----
+
+- Require Python 3.11 or later. Python 3.9 and 3.10 users can keep yahooquery 3.1.0.
+- Configure client-owned proxies, headers, timeout pairs and environment defaults on both clients. Pass trust_env=False to opt out.
+- Space requests with max_requests_per_second and control the retry delay ceiling with max_retry_wait.
+- Observe requests, responses, retries, rate limits and HTTP failures with synchronous or asynchronous event hooks.
+
 3.1.0
 -----
 

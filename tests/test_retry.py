@@ -237,3 +237,83 @@ def test_later_response_extends_cooldown(clock):
     clock.monotonic.return_value += 1
     rate.resume()
     assert rate.remaining() == 5
+
+
+@pytest.mark.parametrize("status", [429, 503])
+def test_configurable_retry_wait(clock, session, status):
+    session.request.side_effect = [
+        reply({}, status=status, headers={"Retry-After": "31"}),
+        envelope("chart", []),
+    ]
+    with Client(session=session, max_retry_wait=35) as client:
+        assert client.history("A").data == {"A": []}
+    clock.sleep.assert_called_once_with(31)
+    clock.sleep.reset_mock()
+    session.request.side_effect = [
+        reply({}, status=status, headers={"Retry-After": "2"})
+    ]
+    with Client(session=session, max_retry_wait=1) as client:
+        if status == 429:
+            with pytest.raises(SessionError):
+                client.history("B")
+        else:
+            assert client.history("B").errors["B"].status == 503
+    clock.sleep.assert_not_called()
+    assert 0 < _retry.retry_delay(10, max_wait=0.1) <= 0.1
+
+
+def test_pacing_includes_setup_retries_and_regular_calls(clock, session):
+    starts = []
+    responses = iter(
+        [
+            reply(text="token"),
+            reply(status=503, headers={"Retry-After": "0"}),
+            envelope("quoteResponse", [{"symbol": "A"}]),
+            envelope("chart", []),
+        ]
+    )
+
+    def respond(*args, **kwargs):
+        starts.append(clock.monotonic())
+        return next(responses)
+
+    session.request.side_effect = respond
+    with Client(session=session, max_requests_per_second=2) as client:
+        assert client.quotes("A").data
+        assert client.history("B").data
+    assert starts == [100, 100.5, 101, 101.5]
+
+
+def test_async_pacing_overlaps_and_recovers_after_cancellation(clock, monkeypatch):
+    async def run():
+        session = AsyncMock()
+        starts = []
+        waiting = asyncio.Event()
+
+        async def delay(seconds):
+            waiting.set()
+            await asyncio.Event().wait()
+
+        async def advance(seconds):
+            clock.sleep(seconds)
+            await asyncio.sleep(0)
+
+        async def respond(*args, **kwargs):
+            starts.append(clock.monotonic())
+            await asyncio.sleep(0)
+            return envelope("chart", [])
+
+        session.request.side_effect = respond
+        monkeypatch.setattr(AsyncConnection, "sleep", staticmethod(delay))
+        async with AsyncClient(session=session, max_requests_per_second=2) as client:
+            await client.history("A")
+            blocked = asyncio.create_task(client.history("B"))
+            await asyncio.wait_for(waiting.wait(), 1)
+            blocked.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await blocked
+            monkeypatch.setattr(AsyncConnection, "sleep", staticmethod(advance))
+            await asyncio.gather(client.history("C D"), client.history("E"))
+        assert starts == [100, 100.5, 101, 101.5]
+
+    asyncio.run(run())

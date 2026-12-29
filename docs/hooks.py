@@ -89,6 +89,8 @@ def display_type(annotation):
         kind = "str or iterable[str]"
     elif kind == "requests.Session":
         kind = "Session or AsyncSession"
+    elif kind == "EventHooks":
+        kind = "yq.EventHooks or yq.AsyncEventHooks"
     elif kind.startswith("Literal[") or kind in {
         "LookupType",
         "ScreenType",
@@ -104,7 +106,7 @@ def display_type(annotation):
         kind = "str"
     if "None" in annotation or annotation == "Events":
         kind += " or None"
-    return kind
+    return kind.replace(" | ", " or ")
 
 
 def argument_table(method, signature):
@@ -144,6 +146,9 @@ def argument_table(method, signature):
             if param.default is inspect.Parameter.empty
             else f"`{param.default!r}`"
         )
+        variable = getattr(param.default, "variable", None)
+        if variable:
+            default += f" (env `{variable}`)"
         details = f"{info} {options}".strip()
         rows.append(
             f"| `{name}` | `{display_type(annotation)}` | {default} | {details} |"
@@ -270,6 +275,10 @@ def on_files(files, config):
         ),
         "For curl_cffi, pass `Session` to `yq.Client` "
         "or `AsyncSession` to `yq.AsyncClient`.",
+        "Explicit values override `YAHOOQUERY_*` settings, which override defaults. "
+        "Use `trust_env=False` to skip environment settings. "
+        "Configure headers and proxies directly on any session you supply. "
+        "See [configuration precedence](guide/configuration.md#environment-variables).",
         argument_table("Client", inspect.signature(Client)),
         "## Inputs",
         "Arguments after `*` are keyword-only. "

@@ -8,7 +8,7 @@ from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from datetime import date, datetime
 from math import isfinite
-from typing import Literal, TypedDict, Union
+from typing import Literal, TypedDict
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from ._trade_dates import trade_dates
@@ -21,7 +21,7 @@ WEEK = 7 * 86400
 
 
 HistoryEvent = Literal["dividends", "splits", "capitalGains", "div", "split"]
-Events = Union[HistoryEvent, Iterable[HistoryEvent], None]
+Events = HistoryEvent | Iterable[HistoryEvent] | None
 ALL_EVENTS: tuple[HistoryEvent, ...] = ("dividends", "splits", "capitalGains")
 EVENT_CODES = {"dividends": "div", "splits": "split", "capitalGains": "capitalGains"}
 

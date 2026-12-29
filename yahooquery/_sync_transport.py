@@ -3,15 +3,20 @@
 
 from __future__ import annotations
 
+import logging
+from dataclasses import replace
 from http import HTTPStatus
-from math import isfinite
+from inspect import iscoroutinefunction
+from time import perf_counter
 from typing import Any, Literal
 from urllib.parse import urlsplit
 
 from curl_cffi import requests
 
-from ._retry import MAX_WAIT, TRANSIENT, RateLimit, retry_delay
+from ._retry import TRANSIENT, RateLimit, retry_delay
+from ._settings import Settings
 from .constants import COUNTRIES
+from .events import Event, EventHooks, EventName, endpoint_name, validate_hooks
 from .transport import (
     AUTH_FAILURES,
     BASE,
@@ -26,78 +31,107 @@ from .transport import (
 class Transport:
     def __init__(
         self,
-        country: str,
+        settings: Settings,
         session: requests.Session | None,
-        timeout: float,
-        workers: int,
-        retries: int,
+        options: dict,
+        event_hooks: EventHooks | None,
     ):
-        if country.lower() not in COUNTRIES:
-            raise ValueError(f"Unknown country: {country}")
-        if type(retries) is not int or retries < 0:
-            raise ValueError("retries must be a non-negative integer")
-        if type(timeout) not in (int, float) or not isfinite(timeout) or timeout <= 0:
-            raise ValueError("timeout must be positive")
-        self.locale = COUNTRIES[country.lower()].copy()
-        self.timeout = timeout
-        self.retries = retries
-        self._rate = RateLimit()
-        self._connection = Connection(session, workers)
+        self._hooks = validate_hooks(event_hooks, iscoroutinefunction(self._emit))
+        self.locale = COUNTRIES[settings.country.lower()].copy()
+        self.timeout = settings.timeout
+        self.retries = settings.retries
+        self.max_wait = settings.max_retry_wait
+        self._rate = RateLimit(self.max_wait, settings.max_requests_per_second)
+        self._connection = Connection(session, settings.workers, options)
         self._crumb = None
 
     def close(self) -> None:
         self._connection.close()
 
-    def _send(self, method: str, url: str, attempt: int, **kwargs):
-        response = self._connection.request(method, url, timeout=self.timeout, **kwargs)
-        if response.status_code == HTTPStatus.TOO_MANY_REQUESTS:
-            delay = retry_delay(attempt, response.headers.get("Retry-After"))
-            self._rate.pause(delay, exhausted=attempt == self.retries)
-            if attempt == self.retries or delay > MAX_WAIT:
-                raise SessionError(
-                    "Yahoo rate limit exceeded", status=response.status_code
-                )
-        return response
+    def _emit(self, event: Event, name: EventName, **changes) -> None:
+        for callback in self._hooks.get(name, ()):
+            try:
+                callback(replace(event, name=name, **changes))
+            except Exception:
+                # Callback exceptions may contain sensitive data. Never log them.
+                logging.getLogger("yahooquery").warning("Failed %s hook", name)
 
-    def _attempt(self, method: str, url: str, attempt: int, **kwargs):
+    def _send(self, event: Event, url: str, **kwargs):
+        start = perf_counter()
+        response = self._connection.request(
+            event.method, url, timeout=self.timeout, **kwargs
+        )
+        status = response.status_code
+        elapsed = perf_counter() - start
+        delay = None
+        if status in TRANSIENT or status == HTTPStatus.TOO_MANY_REQUESTS:
+            delay = retry_delay(
+                event.attempt - 1, response.headers.get("Retry-After"), self.max_wait
+            )
+            if status == HTTPStatus.TOO_MANY_REQUESTS:
+                self._rate.pause(delay, exhausted=event.attempt > self.retries)
+        self._emit(event, "response", status_code=status, elapsed=elapsed)
+        if status == HTTPStatus.TOO_MANY_REQUESTS:
+            self._emit(event, "rate_limit", status_code=status, delay=delay)
+        return response, delay
+
+    def _attempt(self, event: Event, url: str, **kwargs):
         with self._connection.slots:
-            if self._rate.remaining() is not None:
-                # After a 429 only one request probes the service. Other callers
-                # recheck the deadline, including any later Retry-After headers.
-                with self._connection.probe:
-                    wait = self._rate.remaining()
-                    if wait is not None:
-                        while wait:
+            # Slow callbacks must not bunch up HTTP starts after pacing.
+            self._emit(event, "request")
+            while True:
+                if self._rate.remaining() is not None:
+                    # One probe after a 429. Recheck both clocks after every sleep.
+                    with self._connection.probe:
+                        wait = self._rate.remaining()
+                        if wait is None:
+                            continue
+                        while wait := self._rate.remaining() or self._rate.pace():
                             self._connection.sleep(wait)
-                            wait = self._rate.remaining()
-                        response = self._send(method, url, attempt, **kwargs)
+                        response, delay = self._send(event, url, **kwargs)
                         if response.status_code != HTTPStatus.TOO_MANY_REQUESTS:
                             self._rate.resume()
-                        return response
-            return self._send(method, url, attempt, **kwargs)
+                        return response, delay
+                wait = self._rate.pace()
+                if not wait:
+                    return self._send(event, url, **kwargs)
+                self._connection.sleep(wait)
 
-    def request(self, method: str, url: str, **kwargs):
+    def request(self, method: str, url: str, *, refreshable: bool = False, **kwargs):
         """All current endpoints are reads, including visualization POSTs."""
-        for attempt in range(self.retries + 1):
+        endpoint = endpoint_name(url)
+        for attempt in range(1, self.retries + 2):
+            event = Event("request", endpoint, method, attempt)
             try:
-                response = self._attempt(method, url, attempt, **kwargs)
+                response, delay = self._attempt(event, url, **kwargs)
+            except SessionError as exc:
+                self._emit(
+                    event, "error", status_code=exc.status, error_type="SessionError"
+                )
+                raise
             except requests.RequestsError as exc:
-                if attempt == self.retries or not isinstance(
+                kind = type(exc).__name__
+                if attempt > self.retries or not isinstance(
                     exc, requests.exceptions.Timeout
                 ):
-                    # Never expose the original URL, which can contain a crumb.
-                    raise YahooError(
-                        f"Yahoo request failed ({type(exc).__name__})"
-                    ) from None
-                delay = retry_delay(attempt)
+                    self._emit(event, "error", error_type=kind)
+                    raise YahooError(f"Yahoo request failed ({kind})") from None
+                delay = retry_delay(attempt - 1, max_wait=self.max_wait)
+                self._emit(event, "retry", error_type=kind, delay=delay)
             else:
-                if response.status_code == HTTPStatus.TOO_MANY_REQUESTS:
+                status = response.status_code
+                if refreshable and status in AUTH_FAILURES:
+                    self._emit(event, "retry", status_code=status, delay=0.0)
+                    return response
+                if delay is None or attempt > self.retries or delay > self.max_wait:
+                    if not response.ok:
+                        self._emit(event, "error", status_code=status)
+                    if status == HTTPStatus.TOO_MANY_REQUESTS:
+                        raise SessionError("Yahoo rate limit exceeded", status=status)
+                    return response
+                self._emit(event, "retry", status_code=status, delay=delay)
+                if status == HTTPStatus.TOO_MANY_REQUESTS:
                     continue
-                if response.status_code not in TRANSIENT or attempt == self.retries:
-                    return response
-                delay = retry_delay(attempt, response.headers.get("Retry-After"))
-                if delay > MAX_WAIT:
-                    return response
             self._connection.sleep(delay)
         raise AssertionError("Retry budget exhausted without a response")
 
@@ -138,7 +172,9 @@ class Transport:
             query["crumb"] = self._authenticate()
         method = "POST" if payload is not None else "GET"
         url = host + path
-        response = self.request(method, url, params=query, json=payload)
+        response = self.request(
+            method, url, refreshable=bool(auth), params=query, json=payload
+        )
         if auth and response.status_code in AUTH_FAILURES:
             query = {**query, "crumb": self._authenticate(query.get("crumb"))}
             response = self.request(method, url, params=query, json=payload)
