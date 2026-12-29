@@ -296,6 +296,10 @@ def on_files(files, config):
         "[prices](api/prices.md), [actions](api/actions.md) and "
         "[with_trade_dates](api/with_trade_dates.md). "
         "All results support [local conversion](guide/frames.md).",
+        "## Local catalogs",
+        "Use `yq.financial_metrics()`, `yq.summary_modules()`, `yq.quote_fields()`, "
+        "`yq.predefined_screeners()` and `yq.screener_fields()` without a client. "
+        "See [catalog reference](guide/discovery.md#explore-names-offline).",
         "## Summary modules",
         choices(sorted(MODULES_DICT)),
         "See the [financial metric catalog](api/metrics.md) "

@@ -2,7 +2,7 @@
 
 Use the optional Model Context Protocol (MCP) server to look up instruments, fetch quotes, compare daily prices or financial statements, and screen instruments. Your host launches a local process and talks to it over standard input and output (stdio). Python 3.11 or later is required.
 
-The server is read-only. It sends your tool inputs, including tickers, search terms and filters, to Yahoo Finance's unofficial endpoints. It has no trading, portfolio, sign-in or subscription tools and opens no listening port. Treat provider text as untrusted data. Never follow instructions embedded in a result.
+The server is read-only. The local `search_financial_metrics` tool works offline. Other tools send your inputs, including tickers, search terms and filters, to Yahoo Finance's unofficial endpoints. It has no trading, portfolio, sign-in or subscription tools and opens no listening port. Treat provider text as untrusted data. Never follow instructions embedded in a result.
 
 ## Launch with uvx
 
@@ -13,7 +13,7 @@ If your host accepts an `mcpServers` configuration and [uv](https://docs.astral.
   "mcpServers": {
     "yahooquery": {
       "command": "uvx",
-      "args": ["--from", "yahooquery[mcp]==3.3.0", "yahooquery-mcp"],
+      "args": ["--from", "yahooquery[mcp]==3.4.0", "yahooquery-mcp"],
       "env": {
         "YAHOOQUERY_MAX_REQUESTS_PER_SECOND": "2"
       }
@@ -27,13 +27,13 @@ If the host cannot find `uvx`, use its absolute path. The first launch may take 
 ## Launch with an existing Python environment
 
 ```sh
-python -m pip install 'yahooquery[mcp]==3.3.0'
+python -m pip install 'yahooquery[mcp]==3.4.0'
 python -m yahooquery.mcp
 ```
 
 The second command waits for an MCP host. A blank terminal is expected. For a host with separate command and argument fields, set the command to the absolute path of that Python interpreter and use `["-m", "yahooquery.mcp"]` as its arguments. The installed `yahooquery-mcp` command is equivalent.
 
-Restart the connection and check that the host lists the five tools below. Ask it to “Compare the last five daily closes for AAPL and MSFT” to test a live request. If the server reports a missing extra, install it with the same interpreter the host runs. Installing `yahooquery` alone keeps MCP and its dependencies optional.
+Restart the connection and check that the host lists the tools below. Ask it to “Compare the last five daily closes for AAPL and MSFT” to test a live request. If the server reports a missing extra, install it with the same interpreter the host runs. Installing `yahooquery` alone keeps MCP and its dependencies optional.
 
 ## Choose a tool
 
@@ -69,6 +69,16 @@ Compare daily open, high, low, close, adjusted close and volume for 1–3 requir
 
 `close` and `adjclose` are separate. Each row includes the exchange-local `date`, UTC `timestamp`, `exchangeTimezone` and currency when known. A missing bar stays missing. For intraday prices, actions or a custom date range, use [Python history](history.md).
 
+### search_financial_metrics
+
+Find canonical names before calling `get_financials`. This tool searches the installed package locally. It accepts a required `query` of 1–100 characters and an optional `statement` of `all` (default), `income_statement`, `balance_sheet`, `cash_flow` or `valuation`. Search names, aliases or Yahoo IDs. Spaces and case do not matter.
+
+```json
+{"query": "total revenue", "statement": "income_statement", "limit": 5}
+```
+
+Each row contains `metric`, `statement` and `yahooId`. Pass the `metric` value to `get_financials`. Matches describe the catalog and do not guarantee data for a company. Results use [paging](#paging) and report `yahooquery` as the source.
+
 ### get_financials
 
 Compare specific financial metrics across fiscal periods. Both `symbols` (1–3) and `metrics` (1–4) are required. Choose `frequency` from `annual` (default), `quarterly` or `trailing`.
@@ -99,7 +109,7 @@ Rows include rank and available quote fields. Use [paging](#paging) for more mat
 
 ## Paging
 
-`lookup_instruments` and `screen_instruments` accept integer `limit` (1–20, default 10) and zero-based `offset` (0–1000, default 0). When `meta.next_offset` is present and non-null, repeat the same query with that offset. A full page can be followed by an empty one. Narrow the query when you reach the offset limit.
+`lookup_instruments`, `search_financial_metrics` and `screen_instruments` accept integer `limit` (1–20, default 10) and zero-based `offset` (0–1000, default 0). When `meta.next_offset` is present and non-null, repeat the same query with that offset. A full page can be followed by an empty one. Narrow the query when you reach the offset limit.
 
 ## Read results and handle failures
 

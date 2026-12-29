@@ -6,17 +6,29 @@ import pytest
 
 from yahooquery import Client
 
-pytestmark = pytest.mark.skipif(
-    os.getenv("YAHOOQUERY_LIVE") != "1", reason="requires public Yahoo requests"
-)
+pytestmark = [
+    pytest.mark.live,
+    pytest.mark.skipif(
+        os.getenv("YAHOOQUERY_LIVE") != "1", reason="requires public Yahoo requests"
+    ),
+]
 
 
+@pytest.mark.live_smoke
 def test_public_history_and_quotes():
     with Client() as client:
         quotes = client.quotes(["AAPL", "MSFT"])
         bars = client.history(["AAPL", "MSFT"], period="5d")
     assert [q["symbol"] for q in quotes.to_records()] == ["AAPL", "MSFT"]
+    for quote in quotes.data.values():
+        assert quote["currency"] == "USD"
+        assert quote["regularMarketPrice"] > 0
+        assert quote["regularMarketTime"] > 0
     assert {row["symbol"] for row in bars.to_records()} == {"AAPL", "MSFT"}
+    for rows in bars.data.values():
+        dates = [row["date"] for row in rows]
+        assert dates == sorted(set(dates))
+        assert any(row["close"] is not None for row in rows)
 
 
 def test_public_screen_and_research():
@@ -31,6 +43,7 @@ def test_public_screen_and_research():
     assert ideas.data and all(r["term"] == "Long term" for r in ideas.data)
 
 
+@pytest.mark.live_smoke
 def test_public_financial_fields():
     with Client() as client:
         statements = client.income_statement(
@@ -79,6 +92,7 @@ def test_async_public_history_and_quotes():
     assert [r["symbol"] for r in quotes.to_records()] == ["AAPL", "MSFT"]
 
 
+@pytest.mark.live_smoke
 def test_public_validation_and_omissions():
     missing = "YQTESTINVALID123456"
     with Client() as client:

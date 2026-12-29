@@ -14,6 +14,12 @@ For a new endpoint, put the Yahoo path, authentication policy and any paging in 
 
 Keep parsing and validation independent of I/O. The clients use separate schedulers in `_concurrency.py` and session implementations in `transport.py`. Run `make test_with_warnings` to check both clients. Public network tests require `YAHOOQUERY_LIVE=1`.
 
+## Live Yahoo checks
+
+The read-only Live Yahoo checks workflow runs at 22:17 UTC. Monday through Saturday it checks quotes, daily bars, financial metrics and invalid symbols. Sunday and manual runs include the full live suite, including MCP. These checks run separately from pull requests and publishing.
+
+Run the daily subset locally with `YAHOOQUERY_LIVE=1 uv run --locked --all-extras pytest -m live_smoke`. Use `-m live` for the full suite. If a run fails, check for throttling, consent or connectivity errors before treating it as a change to the data. Confirm a reproducible change locally and add a synthetic regression test. Keep session details out of logs.
+
 ## Checking a release build
 
 Use a clean output directory for each build. The wheel checker copies the offline tests and the public guides to a temporary directory, installs the selected wheel there and verifies the installed module, metadata, type marker and optional imports.

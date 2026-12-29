@@ -172,6 +172,10 @@ Market = Literal[
     "CURRENCIES",
     "CRYPTOCURRENCIES",
 ]
+SCREEN_OPERATORS = {
+    "region": ("eq",),
+    "intradayprice": ("eq", "gt", "gte", "lt", "lte", "between"),
+}
 MAX_DEPTH = 5
 MAX_CLAUSES = 50
 
@@ -203,7 +207,7 @@ def screen_query(criteria: tuple) -> dict:
             field, op, *values = node
             if (
                 field == "region"
-                and op == "eq"
+                and op in SCREEN_OPERATORS[field]
                 and len(values) == 1
                 and isinstance(values[0], str)
                 and re.fullmatch("[a-z]{2}", values[0])
@@ -211,7 +215,7 @@ def screen_query(criteria: tuple) -> dict:
                 return {"operator": "EQ", "operands": [field, *values]}
             if (
                 field == "intradayprice"
-                and op in ("eq", "gt", "gte", "lt", "lte", "between")
+                and op in SCREEN_OPERATORS[field]
                 and len(values) == (2 if op == "between" else 1)
                 and all(
                     type(v) in (float, int) and 0 <= v < float("inf") for v in values

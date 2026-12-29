@@ -12,7 +12,7 @@ Use `quotes()` for a portfolio snapshot. For one section such as company officer
 | `insights(symbols, reports_count=10)` | Yahoo insights including available reports and filings |
 | `news(symbols, limit=25, start=None)` | Recent search articles. The optional start filters the retrieved articles locally. |
 
-Request multiple modules together or use `modules="*"` for all known modules. The catalog is in `yq.constants.MODULES_DICT`. Summary conversion unwraps Yahoo's raw values and converts recognized timestamps to aware UTC datetimes. For display, `client.summary("AAPL", "price", formatted=True)` preserves Yahoo’s nested values such as `{"raw": 1200000, "fmt": "1.20M", "longFmt": "1,200,000"}`. The result type stays the same. Use the default or a shortcut such as `client.price("AAPL")` for calculations. Field availability varies by instrument.
+Request multiple modules together or use `modules="*"` for all known modules. The catalog is in `yq.summary_modules()`. Summary conversion unwraps Yahoo's raw values and converts recognized timestamps to aware UTC datetimes. For display, `client.summary("AAPL", "price", formatted=True)` preserves Yahoo’s nested values such as `{"raw": 1200000, "fmt": "1.20M", "longFmt": "1,200,000"}`. The result type stays the same. Use the default or a shortcut such as `client.price("AAPL")` for calculations. Field availability varies by instrument.
 
 ```python
 import yahooquery as yq

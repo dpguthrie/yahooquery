@@ -259,23 +259,15 @@ def chart_rows(
         row = {key: values[i] for key, values in columns.items()}
         if adjust:
             _adjust(row)
-        rows.append(
-            dict(
-                row,
-                date=_local_day(timestamp, zone),
-                timestamp=timestamp,
-                exchangeTimezone=zone.key,
-            )
-        )
+        row["date"] = _local_day(timestamp, zone)
+        row["timestamp"] = timestamp
+        row["exchangeTimezone"] = zone.key
+        rows.append(row)
     if events and data.get("events") is not None:
         source = mapping(data["events"], "events")
-        _add_events(
-            rows,
-            {key: source[key] for key in events if key in source},
-            zone,
-            interval,
-            actions,
-        )
+        selected = {key: source[key] for key in events if key in source}
+        if selected:
+            _add_events(rows, selected, zone, interval, actions)
     return rows
 
 
@@ -292,9 +284,6 @@ def _add_events(
 ) -> None:
     by_stamp = {row["timestamp"]: row for row in rows}
     by_day: dict[date, list[dict]] = defaultdict(list)
-    if interval == "1d":
-        for bar in rows:
-            by_day[bar["date"]].append(bar)
     for kind, entries in events.items():
         for key, event in mapping(entries, kind).items():
             try:
@@ -304,7 +293,11 @@ def _add_events(
             value = _action(kind, mapping(event, kind))
             # For weekly/monthly bars the key is the bar time, not event["date"].
             row = by_stamp.get(stamp)
-            if row is None and by_day:
+            if row is None and interval == "1d" and rows:
+                # Only index local dates when an event misses the exact bar time.
+                if not by_day:
+                    for bar in rows:
+                        by_day[bar["date"]].append(bar)
                 matches = by_day.get(_local_day(stamp, zone), [])
                 if len(matches) > 1:
                     raise ResponseError(f"Ambiguous daily bar for {kind}")

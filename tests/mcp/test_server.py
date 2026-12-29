@@ -20,6 +20,7 @@ TOOLS = {
     "get_quotes",
     "get_price_history",
     "get_financials",
+    "search_financial_metrics",
     "screen_instruments",
 }
 
@@ -53,7 +54,9 @@ async def test_discovery_and_rejections(finance):
     assert {tool.name for tool in tools} == TOOLS
     for tool in tools:
         assert tool.annotations.read_only_hint
-        assert tool.annotations.open_world_hint
+        assert tool.annotations.open_world_hint == (
+            tool.name != "search_financial_metrics"
+        )
         assert not tool.annotations.destructive_hint
         assert tool.input_schema["additionalProperties"] is False
         assert {"data", "errors", "meta"} == set(tool.output_schema["properties"])
@@ -65,6 +68,8 @@ async def test_discovery_and_rejections(finance):
         ("get_price_history", {"symbols": ["A"], "interval": "1m"}),
         ("get_price_history", {"symbols": ["A"] * 4}),
         ("get_financials", {"symbols": ["A"], "metrics": []}),
+        ("search_financial_metrics", {"query": " "}),
+        ("search_financial_metrics", {"query": "assets", "statement": "unknown"}),
         ("lookup_instruments", {"query": " ", "limit": 1000}),
         ("screen_instruments", {"regions": ["us"], "min_price": -1}),
         ("screen_instruments", {"regions": ["US"]}),
@@ -73,6 +78,22 @@ async def test_discovery_and_rejections(finance):
         response = await host.call_tool(name, params)
         assert response.is_error
         assert "secret" not in response.content[0].text
+    assert not client.method_calls
+
+
+async def test_local_metric_search(finance):
+    host, client = finance
+    tool = "search_financial_metrics"
+    page = await call(host, tool, query="total revenue", limit=1)
+    assert page["data"] == [
+        {"metric": "TotalRevenue", "statement": "income_statement", "yahooId": "EQT07"}
+    ]
+    assert page["meta"]["source"] == "yahooquery"
+    assert page["meta"]["next_offset"] == 1
+    second = await call(host, tool, query="total revenue", limit=1, offset=1)
+    assert second["data"] != page["data"]
+    assert second["meta"]["next_offset"] is None
+    assert not (await call(host, tool, query="EQT07", statement="cash_flow"))["data"]
     assert not client.method_calls
 
 
@@ -264,6 +285,7 @@ async def test_stdio():
         assert response.is_error
 
 
+@pytest.mark.live
 @pytest.mark.skipif(
     os.getenv("YAHOOQUERY_LIVE") != "1", reason="requires public Yahoo requests"
 )

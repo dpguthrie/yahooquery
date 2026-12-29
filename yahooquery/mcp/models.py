@@ -52,6 +52,12 @@ class Bar(Record):
     volume: int | None = None
 
 
+class MetricName(Record):
+    metric: str
+    statement: str
+    yahoo_id: str
+
+
 class Observation(Record):
     symbol: str
     metric: str
