@@ -101,6 +101,7 @@ In a notebook with a running event loop, use `await main()` in place of `asyncio
 - [Migration from Ticker, Screener and Research](https://dpguthrie.github.io/yahooquery/3.0/guide/migration/)
 - [Performance comparison with 2.4.1](https://dpguthrie.github.io/yahooquery/3.0/benchmarks/)
 - [GitHub Pages documentation](https://dpguthrie.github.io/yahooquery/)
+- [Read the Markdown guides on GitHub](https://github.com/dpguthrie/yahooquery/tree/main/docs/docs)
 
 The versioned site keeps the 2.x archive and 3.0 guide separate. Each version has a Markdown index at `llms.txt` and a combined guide at `llms-full.txt`. The 3.0 API reference is generated from the package.
 
