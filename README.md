@@ -22,9 +22,9 @@ Python 3.9 or newer is required. The base package returns Python data without a 
 ## Quick start
 
 ```python
-from yahooquery import Client
+import yahooquery as yq
 
-with Client() as client:
+with yq.Client() as client:
     result = client.history(["AAPL", "MSFT"], period="1mo")
 
 if result.errors:
@@ -43,7 +43,9 @@ bars = result.to_polars()
 With the Polars extra installed, you can also chain calls directly.
 
 ```python
-with Client() as client:
+import yahooquery as yq
+
+with yq.Client() as client:
     df = client.history(["AAPL", "MSFT"]).to_polars()
     prices = client.price(["AAPL", "MSFT"]).to_polars()
     income = client.income_statement(["AAPL", "MSFT"], metrics=["TotalRevenue", "BasicEPS"])
@@ -61,7 +63,9 @@ Both clients retry temporary failures up to twice and coordinate rate-limit wait
 On Python 3.10+, install `python -m pip install 'yahooquery[calendars]'` to use [pandas_market_calendars](https://pandas-market-calendars.readthedocs.io/en/latest/). The extra brings in pandas. Select a calendar for a group of symbols that share trading hours.
 
 ```python
-with Client() as client:
+import yahooquery as yq
+
+with yq.Client() as client:
     bars = client.history(["ES=F", "NQ=F"], period="5d", interval="1h")
 
 labeled = bars.with_trade_dates("CME Globex Equity", trade_calendar="CME_TradeDate")
@@ -72,16 +76,17 @@ The new result keeps `timestamp` and `date` and adds `tradeDate`. See [calendar 
 
 ## Async applications
 
-Use `AsyncClient` in an asyncio application. Each data method returns the same `Result` after you await it. One call can fetch multiple symbols concurrently.
+Use `yq.AsyncClient` in an asyncio application. Each data method returns the same `yq.Result` after you await it. One call can fetch multiple symbols concurrently.
 
 ```python
 import asyncio
-from yahooquery import AsyncClient
+
+import yahooquery as yq
 
 
 async def main():
     symbols = ["AAPL", "MSFT", "AMZN", "GOOG", "JPM"]
-    async with AsyncClient(workers=5) as client:
+    async with yq.AsyncClient(workers=5) as client:
         bars = await client.history(symbols, period="1mo")
         prices, income = await asyncio.gather(
             client.price(symbols),

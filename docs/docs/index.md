@@ -1,6 +1,6 @@
 # Fetch your first price history
 
-Use the **yahooquery 3.1.0 package** to request data from Yahoo Finance’s unofficial endpoints. If your code starts with `from yahooquery import Ticker`, see [Migrating from 2.x](guide/migration.md).
+Use the **yahooquery 3.1.0 package** to request data from Yahoo Finance’s unofficial endpoints. If your code uses the 2.x `Ticker` class, see [Migrating from 2.x](guide/migration.md).
 
 ## Install yahooquery
 
@@ -10,7 +10,7 @@ Use Python 3.9 or later. Install the package in a virtual environment.
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install "yahooquery==3.1.0"
-python -c "import yahooquery; print(yahooquery.__version__)"
+python -c "import yahooquery as yq; print(yq.__version__)"
 ```
 
 On Windows PowerShell, activate the environment with `.venv\Scripts\Activate.ps1`. Check that the printed version is `3.1.0`. No DataFrame library or Yahoo account is required for this example.
@@ -20,9 +20,9 @@ On Windows PowerShell, activate the environment with `.venv\Scripts\Activate.ps1
 Save this as `prices.py` and run `python prices.py`. It requests five days of daily bars for two symbols and prints the last available close for each.
 
 ```python
-from yahooquery import Client
+import yahooquery as yq
 
-with Client() as client:
+with yq.Client() as client:
     bars = client.history(["AAPL", "MSFT"], period="5d", events=None)
 
 for symbol, error in bars.errors.items():

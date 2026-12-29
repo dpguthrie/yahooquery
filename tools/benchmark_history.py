@@ -9,7 +9,7 @@ import time
 from statistics import median
 from types import SimpleNamespace
 
-from yahooquery import AsyncClient, Client
+import yahooquery as yq
 
 DAYS = 252
 WORKERS = 8
@@ -59,7 +59,7 @@ async def async_request(method, url, **kwargs):
 
 
 async def fetch(symbols):
-    async with AsyncClient(
+    async with yq.AsyncClient(
         workers=WORKERS, session=SimpleNamespace(request=async_request)
     ) as client:
         return await client.history(symbols, period="1y")
@@ -71,7 +71,7 @@ def measure(count, mode):
     if mode == "async":
         bars = asyncio.run(fetch(symbols))
     else:
-        with Client(
+        with yq.Client(
             workers=WORKERS, session=SimpleNamespace(request=sync_request)
         ) as client:
             bars = client.history(symbols, period="1y")

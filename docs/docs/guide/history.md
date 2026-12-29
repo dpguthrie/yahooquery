@@ -3,9 +3,9 @@
 Request a date range with an inclusive start and exclusive end. This example retrieves daily bars for January 2025.
 
 ```python
-from yahooquery import Client
+import yahooquery as yq
 
-with Client() as client:
+with yq.Client() as client:
     bars = client.history(["AAPL", "MSFT"], start="2025-01-01", end="2025-02-01")
 
 print(bars.to_records()[:2])
@@ -24,9 +24,9 @@ Use `prepost=True` for extended hours where available. Use `adjust=True` to adju
 ## Choose corporate actions
 
 ```python
-from yahooquery import Client
+import yahooquery as yq
 
-with Client() as client:
+with yq.Client() as client:
     prices = client.history(["AAPL", "MSFT"], events=None)
     actions = client.history("AAPL", period="10y", events=["dividends", "splits"])
     payouts = client.dividends("AAPL", start="2024-01-01")
@@ -37,9 +37,9 @@ Omit `events` to request all three categories. Pass one name or an iterable of `
 ## Compare prices and inspect individual actions
 
 ```python
-from yahooquery import Client
+import yahooquery as yq
 
-with Client() as client:
+with yq.Client() as client:
     history = client.history(["AAPL", "SAP.DE"], period="1y")
     dates = client.option_expirations("AAPL").to_records()
     if dates:

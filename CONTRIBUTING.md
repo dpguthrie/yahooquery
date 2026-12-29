@@ -67,6 +67,8 @@ Each JSON line reports first and repeat times, shape and a digest of the sorted 
 
 ## Publishing documentation
 
+Use `import yahooquery as yq` in examples. Qualify public names such as `yq.Client`, `yq.AsyncClient` and `yq.YahooError` so readers can tell which package provides them.
+
 Edit the Markdown under `docs/docs`. Run `uv run --locked --extra dev python docs/build.py` from a full Git checkout. To check links and the version selector locally, serve `docs/site` with `python3 -m http.server --directory docs/site 8000` and open `http://localhost:8000/latest/`.
 
 Keep method descriptions, return shapes and argument guidance in `docs/reference.yml`. The build reads signatures, defaults, literal choices, screen names and metric IDs from the package. Add a focused example in `docs/hooks.py` when a method needs specific inputs. Run the strict build after changing public methods. Missing method descriptions, missing argument descriptions and invalid example calls fail the build.

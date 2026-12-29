@@ -1,9 +1,9 @@
 """Run with uv run --extra calendars python examples/cme_trade_dates.py."""
 
-from yahooquery import Client
+import yahooquery as yq
 
 if __name__ == "__main__":
-    with Client() as client:
+    with yq.Client() as client:
         bars = client.history(["ES=F", "NQ=F"], period="5d", interval="1h")
 
     labeled = bars.with_trade_dates("CME Globex Equity", trade_calendar="CME_TradeDate")

@@ -1,4 +1,4 @@
-# Configure Client and AsyncClient
+# Configure yq.Client and yq.AsyncClient
 
 Install `yahooquery` for either client. Both constructors accept exactly five keyword-only options. See [constructor signatures and country names](../api.md#clients).
 
@@ -13,9 +13,9 @@ Install `yahooquery` for either client. Both constructors accept exactly five ke
 ## Reuse a synchronous client
 
 ```python
-from yahooquery import Client
+import yahooquery as yq
 
-with Client(country="Canada", timeout=15, workers=5, retries=1) as client:
+with yq.Client(country="Canada", timeout=15, workers=5, retries=1) as client:
     result = client.history(["RY.TO", "TD.TO"], period="1mo")
     trending = client.trending()
 
@@ -29,10 +29,11 @@ Creating the client makes no requests. Reuse it for related calls so connections
 
 ```python
 import asyncio
-from yahooquery import AsyncClient
+
+import yahooquery as yq
 
 async def main():
-    async with AsyncClient(country="Canada", timeout=15, workers=5, retries=1) as client:
+    async with yq.AsyncClient(country="Canada", timeout=15, workers=5, retries=1) as client:
         result = await client.history(["RY.TO", "TD.TO"], period="1mo")
     print(result.errors)
     print(result.to_records(allow_partial=True)[:2])
@@ -47,23 +48,24 @@ Use one event loop per client. In a notebook with a running loop, replace the la
 Configure headers, a proxy or an existing authorized session through curl_cffi. Import `requests` from `curl_cffi`. The client supplies its own timeout on each request. Keep the session open until all users have finished.
 
 ```python
+import yahooquery as yq
 from curl_cffi import requests
-from yahooquery import Client
 
 with requests.Session(impersonate="chrome") as session:
-    with Client(session=session, timeout=20) as client:
+    with yq.Client(session=session, timeout=20) as client:
         result = client.history("AAPL", period="5d")
     print(result.to_records()[:1])
 ```
 
 ```python
 import asyncio
+
+import yahooquery as yq
 from curl_cffi import requests
-from yahooquery import AsyncClient
 
 async def main():
     async with requests.AsyncSession(impersonate="chrome", max_clients=5) as session:
-        async with AsyncClient(session=session, workers=5) as client:
+        async with yq.AsyncClient(session=session, workers=5) as client:
             result = await client.history("AAPL", period="5d")
     print(result.to_records()[:1])
 

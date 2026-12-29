@@ -12,12 +12,12 @@ Use `quotes()` for a portfolio snapshot. For one section such as company officer
 | `insights(symbols, reports_count=10)` | Yahoo insights including available reports and filings |
 | `news(symbols, limit=25, start=None)` | Recent search articles. The optional start filters the retrieved articles locally. |
 
-Request multiple modules together or use `modules="*"` for all known modules. The catalog is in `yahooquery.constants.MODULES_DICT`. Summary conversion unwraps Yahoo's raw values and converts recognized timestamps to aware UTC datetimes. For display, `client.summary("AAPL", "price", formatted=True)` preserves Yahoo’s nested values such as `{"raw": 1200000, "fmt": "1.20M", "longFmt": "1,200,000"}`. The result type stays the same. Use the default or a shortcut such as `client.price("AAPL")` for calculations. Field availability varies by instrument.
+Request multiple modules together or use `modules="*"` for all known modules. The catalog is in `yq.constants.MODULES_DICT`. Summary conversion unwraps Yahoo's raw values and converts recognized timestamps to aware UTC datetimes. For display, `client.summary("AAPL", "price", formatted=True)` preserves Yahoo’s nested values such as `{"raw": 1200000, "fmt": "1.20M", "longFmt": "1,200,000"}`. The result type stays the same. Use the default or a shortcut such as `client.price("AAPL")` for calculations. Field availability varies by instrument.
 
 ```python
-from yahooquery import Client
+import yahooquery as yq
 
-with Client() as client:
+with yq.Client() as client:
     prices = client.price(["AAPL", "MSFT"]).to_records()
     officers = client.company_officers("AAPL").to_records()
     funds = client.summary("VTI", modules=["topHoldings", "fundProfile"])
@@ -27,7 +27,7 @@ with Client() as client:
 
 ## Module shortcuts
 
-Each shortcut returns a `Result` with the selected module or section under each symbol. For example, `client.price(s).to_records()` selects the same rows as `client.summary(s, "price").to_records("price")`. Request multiple modules with `summary` to share one request per symbol.
+Each shortcut returns a `yq.Result` with the selected module or section under each symbol. For example, `client.price(s).to_records()` selects the same rows as `client.summary(s, "price").to_records("price")`. Request multiple modules with `summary` to share one request per symbol.
 
 | Data | Shortcut methods taking symbols |
 | --- | --- |

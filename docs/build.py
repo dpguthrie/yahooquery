@@ -175,7 +175,7 @@ def main():
         audience = (
             "Ticker, Screener and Research"
             if name == "2.x"
-            else "Client and AsyncClient"
+            else "yq.Client and yq.AsyncClient"
         )
         links.append(f"- [{entry['title']} for {audience}]({root}{name}/llms.txt)")
     (SITE / "llms.txt").write_text("\n".join(links) + "\n")
