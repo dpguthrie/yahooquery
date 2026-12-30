@@ -28,7 +28,6 @@ def keyed_result(
     results: Mapping[str, T | YahooError],
     key: str,
     schema: dict[str, type] | None = None,
-    wide: WideLayout | None = None,
 ) -> Result[dict[str, T]]:
     """Account for each requested key once, in caller order."""
     data: dict[str, T] = {}
@@ -42,7 +41,7 @@ def keyed_result(
             errors[name] = value
         else:
             data[name] = value
-    return Result(data, errors, key, schema or {}, wide)
+    return Result(data, errors, key, schema or {})
 
 
 def _column_type(values, expected):

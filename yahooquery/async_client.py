@@ -44,9 +44,8 @@ from .discovery import (
     screen_query,
 )
 from .events import AsyncEventHooks
-from .financials import SCHEMA as FINANCIAL_SCHEMA
 from .financials import (
-    FinancialLayout,
+    FinancialResult,
     Frequency,
     Statement,
     financial_metrics,
@@ -64,7 +63,7 @@ from .history import (
     windows,
 )
 from .quotes import QUOTE_SCHEMA, Batch
-from .result import Result, WideLayout, keyed_result
+from .result import Result, keyed_result
 from .transport import (
     ResponseError,
     SessionError,
@@ -149,7 +148,6 @@ class AsyncClient:
         key: str = "symbol",
         schema: dict[str, type] | None = None,
         normalize: Callable[[Names], list[str]] = symbol_names,
-        wide: WideLayout | None = None,
     ) -> Result[dict[str, T]]:
         keys = normalize(symbols)
 
@@ -162,7 +160,7 @@ class AsyncClient:
                 return exc
 
         results = await self._scheduler.collect(keys, request)
-        return keyed_result(keys, results, key, schema, wide)
+        return keyed_result(keys, results, key, schema)
 
     async def _batch(
         self,
@@ -463,27 +461,26 @@ class AsyncClient:
         start: Date | None = None,
         end: Date | None = None,
         premium: bool = False,
-    ) -> Result[dict[str, list[dict]]]:
+    ) -> FinancialResult:
         """One row per observation. Custom metric names omit the frequency prefix."""
-        fields = financial_metrics(statement, frequency, metrics, trailing)
+        fields, unsupported = financial_metrics(statement, frequency, metrics, trailing)
 
         def parse(code: str, point: dict) -> dict:
             return financial_observation(code, fields[code], point)
 
         period = bounds(start, end)
         codes = list(fields)
-        return await self._collect(
+        result = await self._collect(
             symbols,
             lambda symbol: async_endpoints.series(
                 self._http, symbol, codes, parse, period, premium
             ),
-            schema=FINANCIAL_SCHEMA,
-            wide=FinancialLayout(fields),
         )
+        return FinancialResult(result, fields, unsupported)
 
     async def _statement(
         self, symbols: Names, statement: Statement, **options
-    ) -> Result[dict[str, list[dict]]]:
+    ) -> FinancialResult:
         if options.get("metrics") is not None:
             options["metrics"] = list(select_metrics(options["metrics"], statement))
         return await self.financials(symbols, statement, **options)
@@ -498,7 +495,7 @@ class AsyncClient:
         start: Date | None = None,
         end: Date | None = None,
         premium: bool = False,
-    ) -> Result[dict[str, list[dict]]]:
+    ) -> FinancialResult:
         """Fetch income statement observations. Defaults to annual."""
         return await self._statement(
             symbols,
@@ -521,7 +518,7 @@ class AsyncClient:
         start: Date | None = None,
         end: Date | None = None,
         premium: bool = False,
-    ) -> Result[dict[str, list[dict]]]:
+    ) -> FinancialResult:
         """Fetch balance sheet observations. Defaults to annual."""
         return await self._statement(
             symbols,
@@ -544,7 +541,7 @@ class AsyncClient:
         start: Date | None = None,
         end: Date | None = None,
         premium: bool = False,
-    ) -> Result[dict[str, list[dict]]]:
+    ) -> FinancialResult:
         """Fetch cash flow observations. Defaults to annual."""
         return await self._statement(
             symbols,
@@ -567,7 +564,7 @@ class AsyncClient:
         start: Date | None = None,
         end: Date | None = None,
         premium: bool = False,
-    ) -> Result[dict[str, list[dict]]]:
+    ) -> FinancialResult:
         """Fetch valuation observations. Defaults to quarterly."""
         return await self._statement(
             symbols,
@@ -623,7 +620,7 @@ class AsyncClient:
             sortType="DESC" if descending else "ASC",
             userId="",
             userIdType="guid",
-            query=screen_query(criteria),
+            query=screen_query(criteria, asset_type),
         )
         return Result(
             await async_endpoints.custom_screen(self._http, config, limit, offset),

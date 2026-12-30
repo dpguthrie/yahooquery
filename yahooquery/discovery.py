@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from datetime import UTC, datetime
-from typing import Literal
+from typing import Literal, NamedTuple, get_args
 
 from .constants import VIZ_CONFIG
 from .data import Date, Names, epoch, names
@@ -172,16 +172,44 @@ Market = Literal[
     "CURRENCIES",
     "CRYPTOCURRENCIES",
 ]
-SCREEN_OPERATORS = {
-    "region": ("eq",),
-    "intradayprice": ("eq", "gt", "gte", "lt", "lte", "between"),
+
+
+class ScreenField(NamedTuple):
+    kind: str
+    unit: str
+    operators: tuple[str, ...]
+
+
+_COMMON = {
+    "region": ScreenField("str", "lowercase region code", ("eq",)),
+    "intradayprice": ScreenField(
+        "number", "listing currency", ("eq", "gt", "gte", "lt", "lte", "between")
+    ),
 }
+_EQUITY = {
+    "exchange": ScreenField("str", "exchange code", ("eq",)),
+    "sector": ScreenField("str", "sector name", ("eq",)),
+    "industry": ScreenField("str", "industry name", ("eq",)),
+    "intradaymarketcap": ScreenField("number", "Yahoo listing units", ("gt",)),
+    "dayvolume": ScreenField("number", "shares", ("gt",)),
+}
+
+
+def screener_schema(asset_type: ScreenType = "equity") -> dict[str, ScreenField]:
+    """List accepted values, units and comparisons for a custom screen."""
+    if asset_type not in get_args(ScreenType):
+        raise ValueError("Invalid screen asset type")
+    return {**_COMMON, **_EQUITY} if asset_type == "equity" else _COMMON.copy()
+
+
+MAX_LABEL_LENGTH = 100
 MAX_DEPTH = 5
 MAX_CLAUSES = 50
 
 
-def screen_query(criteria: tuple) -> dict:
+def screen_query(criteria: tuple, asset_type: ScreenType = "equity") -> dict:
     """Compile a bounded tree of predicates shared by all three screens."""
+    fields = screener_schema(asset_type)
     remaining = MAX_CLAUSES
 
     def clause(node: tuple, depth: int) -> dict:
@@ -205,18 +233,27 @@ def screen_query(criteria: tuple) -> dict:
             }
         if len(node) in (3, 4):
             field, op, *values = node
+            spec = fields.get(field) if isinstance(field, str) else None
+            if not spec or op not in spec.operators:
+                raise ValueError("Invalid screen predicate for this asset type")
+            if spec.kind == "str":
+                value = values[0]
+                if (
+                    len(values) != 1
+                    or not isinstance(value, str)
+                    or not 1 <= len(value) <= MAX_LABEL_LENGTH
+                    or value.strip() != value
+                    or not value.isprintable()
+                    or (field == "region" and not re.fullmatch("[a-z]{2}", value))
+                    or (
+                        field == "exchange"
+                        and not re.fullmatch("[A-Z0-9]{1,10}", value)
+                    )
+                ):
+                    raise ValueError(f"Invalid screen value for {field}")
+                return {"operator": "EQ", "operands": [field, value]}
             if (
-                field == "region"
-                and op in SCREEN_OPERATORS[field]
-                and len(values) == 1
-                and isinstance(values[0], str)
-                and re.fullmatch("[a-z]{2}", values[0])
-            ):
-                return {"operator": "EQ", "operands": [field, *values]}
-            if (
-                field == "intradayprice"
-                and op in SCREEN_OPERATORS[field]
-                and len(values) == (2 if op == "between" else 1)
+                len(values) == (2 if op == "between" else 1)
                 and all(
                     type(v) in (float, int) and 0 <= v < float("inf") for v in values
                 )

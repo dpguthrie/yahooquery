@@ -36,6 +36,8 @@ class Quote(Listing):
 
 class Match(Quote):
     rank: int
+    market_cap: int | None = None
+    regular_market_volume: int | None = None
 
 
 class Bar(Record):
@@ -56,6 +58,7 @@ class MetricName(Record):
     metric: str
     statement: str
     yahoo_id: str
+    frequencies: list[str]
 
 
 class Observation(Record):
@@ -77,6 +80,8 @@ class Metadata(BaseModel):
     source: str = "Yahoo Finance"
     empty: list[str] = Field(default_factory=list)
     next_offset: int | None = None
+    unsupported: list[str] = Field(default_factory=list)
+    missing: dict[str, list[str]] = Field(default_factory=dict)
 
 
 Row = TypeVar("Row", bound=BaseModel)

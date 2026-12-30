@@ -22,11 +22,15 @@ def test_metric_search():
 
 
 def test_screen_operators_compile():
+    labels = {
+        "region": "us",
+        "exchange": "NMS",
+        "sector": "Energy",
+        "industry": "Banks",
+    }
     for field, operators in yq.screener_fields().items():
         for op in operators:
-            values = (
-                ("us",) if field == "region" else (1, 2) if op == "between" else (1,)
-            )
+            values = (1, 2) if op == "between" else (labels.get(field, 1),)
             assert screen_query((field, op, *values))["operands"]
 
 
@@ -38,3 +42,17 @@ def test_local_catalogs_are_independent():
     assert "day_gainers" in yq.predefined_screeners()
     yq.screener_fields().clear()
     assert "eq" in yq.screener_fields()["region"]
+
+
+def test_period_and_asset_catalogs():
+    assert yq.financial_metrics(frequency="monthly") == yq.financial_metrics(
+        "valuation"
+    )
+    assert not yq.financial_metrics("balance_sheet", frequency="trailing")
+    with pytest.raises(ValueError):
+        yq.financial_metrics(frequency="daily")
+    assert yq.screener_fields("etf") == yq.screener_fields("mutualfund")
+    assert set(yq.screener_fields("etf")) == {"region", "intradayprice"}
+    assert yq.screener_schema()["dayvolume"].unit == "shares"
+    with pytest.raises(ValueError):
+        yq.screener_schema("unknown")

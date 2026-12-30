@@ -45,9 +45,8 @@ from .discovery import (
     screen_query,
 )
 from .events import EventHooks
-from .financials import SCHEMA as FINANCIAL_SCHEMA
 from .financials import (
-    FinancialLayout,
+    FinancialResult,
     Frequency,
     Statement,
     financial_metrics,
@@ -65,7 +64,7 @@ from .history import (
     windows,
 )
 from .quotes import QUOTE_SCHEMA, Batch
-from .result import Result, WideLayout, keyed_result
+from .result import Result, keyed_result
 from .transport import (
     ResponseError,
     SessionError,
@@ -150,7 +149,6 @@ class Client:
         key: str = "symbol",
         schema: dict[str, type] | None = None,
         normalize: Callable[[Names], list[str]] = symbol_names,
-        wide: WideLayout | None = None,
     ) -> Result[dict[str, T]]:
         keys = normalize(symbols)
 
@@ -163,7 +161,7 @@ class Client:
                 return exc
 
         results = self._scheduler.collect(keys, request)
-        return keyed_result(keys, results, key, schema, wide)
+        return keyed_result(keys, results, key, schema)
 
     def _batch(
         self,
@@ -462,27 +460,26 @@ class Client:
         start: Date | None = None,
         end: Date | None = None,
         premium: bool = False,
-    ) -> Result[dict[str, list[dict]]]:
+    ) -> FinancialResult:
         """One row per observation. Custom metric names omit the frequency prefix."""
-        fields = financial_metrics(statement, frequency, metrics, trailing)
+        fields, unsupported = financial_metrics(statement, frequency, metrics, trailing)
 
         def parse(code: str, point: dict) -> dict:
             return financial_observation(code, fields[code], point)
 
         period = bounds(start, end)
         codes = list(fields)
-        return self._collect(
+        result = self._collect(
             symbols,
             lambda symbol: endpoints.series(
                 self._http, symbol, codes, parse, period, premium
             ),
-            schema=FINANCIAL_SCHEMA,
-            wide=FinancialLayout(fields),
         )
+        return FinancialResult(result, fields, unsupported)
 
     def _statement(
         self, symbols: Names, statement: Statement, **options
-    ) -> Result[dict[str, list[dict]]]:
+    ) -> FinancialResult:
         if options.get("metrics") is not None:
             options["metrics"] = list(select_metrics(options["metrics"], statement))
         return self.financials(symbols, statement, **options)
@@ -497,7 +494,7 @@ class Client:
         start: Date | None = None,
         end: Date | None = None,
         premium: bool = False,
-    ) -> Result[dict[str, list[dict]]]:
+    ) -> FinancialResult:
         """Fetch income statement observations. Defaults to annual."""
         return self._statement(
             symbols,
@@ -520,7 +517,7 @@ class Client:
         start: Date | None = None,
         end: Date | None = None,
         premium: bool = False,
-    ) -> Result[dict[str, list[dict]]]:
+    ) -> FinancialResult:
         """Fetch balance sheet observations. Defaults to annual."""
         return self._statement(
             symbols,
@@ -543,7 +540,7 @@ class Client:
         start: Date | None = None,
         end: Date | None = None,
         premium: bool = False,
-    ) -> Result[dict[str, list[dict]]]:
+    ) -> FinancialResult:
         """Fetch cash flow observations. Defaults to annual."""
         return self._statement(
             symbols,
@@ -566,7 +563,7 @@ class Client:
         start: Date | None = None,
         end: Date | None = None,
         premium: bool = False,
-    ) -> Result[dict[str, list[dict]]]:
+    ) -> FinancialResult:
         """Fetch valuation observations. Defaults to quarterly."""
         return self._statement(
             symbols,
@@ -622,7 +619,7 @@ class Client:
             sortType="DESC" if descending else "ASC",
             userId="",
             userIdType="guid",
-            query=screen_query(criteria),
+            query=screen_query(criteria, asset_type),
         )
         return Result(
             endpoints.custom_screen(self._http, config, limit, offset),

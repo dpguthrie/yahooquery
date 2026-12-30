@@ -8,6 +8,7 @@ from typing import Literal
 
 from .data import Names, names, observation
 from .fields import FINANCIAL_FIELDS
+from .result import Result
 from .transport import ResponseError
 
 Statement = Literal[
@@ -67,9 +68,18 @@ def select_metrics(metrics: Names, statement: str = "all") -> dict[str, str]:
     return selected
 
 
+def frequencies(name: str) -> tuple[str, ...]:
+    """Allowed request periods. Yahoo can omit any individual observation."""
+    if name in FINANCIAL_FIELDS["balance_sheet"]:
+        return ("annual", "quarterly")
+    if name in FINANCIAL_FIELDS["valuation"]:
+        return tuple(PERIODS)
+    return ("annual", "quarterly", "trailing")
+
+
 def financial_metrics(
     statement: str, frequency: str | None, metrics: Names | None, trailing: bool
-) -> dict[str, Metric]:
+) -> tuple[dict[str, Metric], list[str]]:
     if statement != "all" and statement not in FINANCIAL_FIELDS:
         raise ValueError(f"Unknown statement: {statement}")
     if frequency is None:
@@ -80,18 +90,21 @@ def financial_metrics(
     if metrics is not None:
         selected = select_metrics(metrics)
     result = {}
-    frequencies = [frequency]
+    unsupported = []
+    periods = [frequency]
     if trailing and frequency != "trailing":
-        frequencies.append("trailing")
-    for prefix in frequencies:
+        periods.append("trailing")
+    for prefix in periods:
         for field, code in selected.items():
-            if prefix == "trailing" and field in FINANCIAL_FIELDS["balance_sheet"]:
-                continue
             metric = Metric(field, prefix)
+            if prefix not in frequencies(field):
+                if metrics is not None:
+                    unsupported.append(metric.label)
+                continue
             result[f"{code}_{metric.period}"] = metric
-    if not result:
-        raise ValueError("Balance sheets have no trailing period")
-    return result
+        if not result:
+            raise ValueError(f"No selected metrics support {frequency} frequency")
+    return result, unsupported
 
 
 def financial_observation(code: str, metric: Metric, point: dict) -> dict:
@@ -141,3 +154,28 @@ class FinancialLayout:
                     )
                 grouped[key][metric] = row[source]
         return list(grouped.values())
+
+
+class FinancialResult(Result[dict[str, list[dict]]]):
+    """Observations with separate coverage for unsupported and absent series."""
+
+    def __init__(
+        self,
+        result: Result[dict[str, list[dict]]],
+        fields: dict[str, Metric],
+        unsupported: list[str],
+    ):
+        super().__init__(
+            result.data, result.errors, "symbol", SCHEMA, FinancialLayout(fields)
+        )
+        self.unsupported = unsupported
+        self._requested = tuple(metric.label for metric in fields.values())
+
+    @property
+    def missing(self) -> dict[str, list[str]]:
+        """Requested series without any observations, per successful symbol."""
+        missing = {}
+        for symbol, rows in self.data.items():
+            present = {row["metric"] for row in rows}
+            missing[symbol] = [name for name in self._requested if name not in present]
+        return missing

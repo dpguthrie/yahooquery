@@ -24,7 +24,7 @@ arguments:
   events: Select one name or an iterable. Omit to include all three. None or an empty list requests prices only. Use div for dividends and split for splits.
   expiration: One exact contract expiration in UTC. Omit for all available dates.
   statement: Select the default metric set. Explicit metrics can span statements on financials().
-  frequency: Reporting period. None selects quarterly for valuation and annual otherwise. Monthly data is limited. Balance sheets have no trailing period.
+  frequency: Reporting period. None selects quarterly for valuation and annual otherwise. Only valuations accept monthly requests. Balance sheets have no trailing period.
   metrics: Select readable names without frequency prefixes. Statement shortcuts restrict names to their own catalog.
   trailing: Add trailing observations for eligible fields. Balance sheet fields are skipped.
   premium: Request the subscriber route using an authorized session. Subscriber responses have not been verified.
@@ -42,7 +42,7 @@ arguments:
   country_code: Only for economic events. Supply a two-letter country code such as US or GB. Case is normalized.
   market_status.market: Region whose trading status to request. Defaults to the configured country’s region.
   market_summary.market: Select an index or asset group. Omit to keep Yahoo’s locale default.
-  criteria: 'Use ("region", "eq", "us") or ("intradayprice", operator, number). Operators are eq, gt, gte, lt and lte. Use ("intradayprice", "between", low, high) for a range. Combine with ("all", predicate, predicate) or ("any", predicate, predicate). See [screen limits](../guide/discovery.md#build-a-custom-screen).'
+  criteria: 'For equities use eq with exchange, sector or industry, or gt with intradaymarketcap or dayvolume. For all assets use ("region", "eq", "us") or ("intradayprice", operator, number). Operators are eq, gt, gte, lt and lte. Use ("intradayprice", "between", low, high) for a range. Combine with ("all", predicate, predicate) or ("any", predicate, predicate). See [screen limits](../guide/discovery.md#build-a-custom-screen).'
   sort_by: Ask Yahoo to rank by ticker or current price.
   descending: Put the highest values first. False requests ascending order.
   screen.asset_type: Choose one asset class per request.
@@ -108,7 +108,7 @@ groups:
   Statements and events:
     financials:
       - Fetch one statement, all statements or a custom set of financial metrics.
-      - &statement Each symbol maps to observations with metric, asOfDate, periodType and available currency, reportedValue and restatedValue fields. Use layout="wide" during conversion for metric columns. See [financial layouts](../guide/financials.md).
+      - &statement Each symbol maps to observations with metric, asOfDate, periodType and available currency, reportedValue and restatedValue fields. FinancialResult.unsupported lists excluded explicit series and .missing lists unreturned series per successful symbol. Use layout="wide" during conversion for metric columns. See [financial layouts](../guide/financials.md).
     income_statement:
       - Retrieve revenue, earnings and other income statement observations.
       - *statement
