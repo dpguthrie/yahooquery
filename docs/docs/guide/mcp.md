@@ -166,47 +166,9 @@ A custom `Request` declares input fields, an `output` model
 The server applies the same validation, error handling and output limits as the
 built-in tools.
 
-## Observe tool usage
+## Observe and improve tool usage
 
-An application can pass its own client factory (for example, an
-`AsyncClient` with [HTTP event hooks](observability.md)) and an optional
-async tool observation callback. No observations are exported by default.
-
-```python
-import asyncio
-import logging
-
-from yahooquery.mcp.server import ToolObservation, create_server, serve
-
-logger = logging.getLogger(__name__)
-
-
-async def observe(event: ToolObservation) -> None:
-    logger.info("%s %s %.3fs", event.tool, event.outcome, event.elapsed)
-
-
-logging.basicConfig(level=logging.INFO)
-asyncio.run(serve(create_server(on_tool_call=observe)))
-```
-
-The callback receives the tool name, elapsed seconds, outcome
-(`success`, `partial`, `empty`, or `error`) and optional intent.
-It does not receive raw arguments, results, credentials or transport exception
-details. When a callback is configured, tool schemas advertise an optional
-`telemetry` argument of the form
-`{"intent": "Compare recent closing prices"}`. This is validated, stripped
-before the tool runs and never forwarded to Yahoo. Without a callback it is not
-advertised or accepted. Treat intent as untrusted user-derived text; only supply
-it with appropriate consent, and exclude it from logs unless you have reviewed
-the privacy implications. The launcher controls what is stored or forwarded.
-
-Callbacks are awaited after a completed, recognized tool call. Keep them fast
-and handle any export timeouts in your application. A callback exception does
-not change the tool result. Malformed telemetry, unknown tools and cancelled
-calls do not produce observations.
-
-For task-level quality, the host agent is the right place to record the user's
-goal, whether the final answer was correct and any user-approved feedback.
-Tool observations alone cannot tell you whether the user's overall task
-succeeded. Use repeatable tasks with known expected results to compare changes
-to your own tool set before promoting them.
+For an application-owned launcher, see [Improve your MCP server](mcp-observability.md)
+to opt into observations and intent, collect feedback from your agent, and turn
+recurring issues into repeatable evaluations. The default server does not export
+telemetry.
