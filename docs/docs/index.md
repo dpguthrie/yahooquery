@@ -1,57 +1,108 @@
-# Fetch your first price history
+# YahooQuery
 
-Use the **yahooquery 3.8.0 package** to request data from Yahoo Finance’s unofficial endpoints. If your code uses the 2.x `Ticker` class, see [Migrating from 2.x](guide/migration.md).
+Get market and financial data into your Python application. Query Yahoo Finance for quotes, price history, financial statements, company data, funds, derivatives, events and research, using a single client for one symbol or a portfolio.
+
+[Get started](quickstart.md){ .md-button .md-button--primary } [API reference](api.md){ .md-button }
+
+## Start here
+
+<div class="grid cards" markdown>
+
+-   **Fetch your first data**
+
+    ---
+
+    Install YahooQuery, retrieve prices for two symbols, and inspect the result.
+
+    [Quickstart →](quickstart.md)
+
+-   **Explore market data**
+
+    ---
+
+    Find instruments, look up current quotes and history, screen markets, and research securities.
+
+    [Find instruments →](guide/discovery.md)
+
+-   **Analyze investments**
+
+    ---
+
+    Compare financials, analyze portfolios, work with DataFrames, and inspect price quality.
+
+    [Work with a portfolio →](guide/index.md)
+
+-   **Build an application**
+
+    ---
+
+    Manage clients, concurrency, retries, request observations, and streaming prices.
+
+    [Use asyncio →](guide/async.md)
+
+-   **Connect an AI agent**
+
+    ---
+
+    Give an agent read-only tools for financial data, extend your MCP server, and measure task quality.
+
+    [Connect an MCP host →](guide/mcp.md)
+
+-   **Look up a method**
+
+    ---
+
+    Find every supported Python method, argument, default, return shape, and data catalog.
+
+    [API reference →](api.md)
+
+</div>
 
 ## Install yahooquery
 
-Use Python 3.11 or later. Install the package in a virtual environment.
+Python 3.11 or later. Run `uv add yahooquery` in your project, or:
 
 ```sh
-python -m venv .venv
-source .venv/bin/activate
-python -m pip install "yahooquery==3.8.0"
-python -c "import yahooquery as yq; print(yq.__version__)"
+python -m pip install yahooquery
 ```
 
-On Windows PowerShell, activate the environment with `.venv\Scripts\Activate.ps1`. Check that the printed version is `3.8.0`. No DataFrame library or Yahoo account is required for this example.
-
 ## Compare two closing prices
-
-Save this as `prices.py` and run `python prices.py`. It requests five days of daily bars for two symbols and prints the last available close for each.
 
 ```python
 import yahooquery as yq
 
 with yq.Client() as client:
-    bars = client.history(["AAPL", "MSFT"], period="5d", events=None)
+    result = client.history(["AAPL", "MSFT"], period="5d", events=None)
 
-for symbol, error in bars.errors.items():
+for symbol, bars in result.data.items():
+    if bars:
+        print(symbol, bars[-1]["date"], bars[-1]["close"])
+for symbol, error in result.errors.items():
     print(symbol, error)
-
-for symbol, rows in bars.data.items():
-    if rows:
-        last = rows[-1]
-        print(symbol, last["date"], last["close"])
-    else:
-        print(symbol, "No bars in this period")
 ```
 
-On success you’ll see a line for AAPL and another for MSFT. The date uses the exchange’s local time. A live bar can still change. If Yahoo omits one symbol, the other symbol’s bars remain available. See [handling failures](errors.md) for rate limits and session errors.
+The [quickstart](quickstart.md) explains the result and how to handle incomplete data. Convert to [Python records, pandas, or Polars](guide/frames.md) locally.
 
 ## Choose your next task
 
-- [Configure either client](guide/configuration.md), including custom sessions and proxies.
-- [Work with a portfolio](guide/index.md) and reuse one client across calls.
-- [Convert results to pandas or Polars](guide/frames.md), including nested data.
-- [Select dates and corporate actions](guide/history.md) or [label overnight sessions](dates.md).
-- [Explore metric names, quote fields and screeners offline](guide/discovery.md#explore-names-offline).
-- [Compare financial statements](guide/financials.md) in long or wide form.
-- [Stream price updates](guide/streaming.md) for one or more symbols.
-- [Run requests with asyncio](guide/async.md) in a script or notebook.
-- [Connect an MCP host](guide/mcp.md) to a local read-only server.
-- [Improve your MCP server](guide/mcp-observability.md) with optional intent, feedback and evaluation.
-- [Look up a method signature](api.md) and its defaults.
+| Workflow | What you can do |
+| --- | --- |
+| [Discover instruments and fields](guide/discovery.md) | Resolve symbols and ISINs, explore the offline catalogs, inspect markets and currencies |
+| [Research companies](guide/research.md) | Read news, analyst rankings, earnings estimates, reports and trade ideas |
+| [Track events](guide/events.md) | Find earnings, splits, IPOs and economic releases |
+| [Explore funds](guide/funds.md) | Retrieve holdings, allocation and fund metrics |
+| [Explore derivatives](guide/derivatives.md) | Inspect futures chains and option contracts |
+| [Screen investments](guide/screening.md) | Use predefined screens and custom filters |
+| [Compare historical prices](guide/history.md) | Select intervals and dates, corporate actions, adjusted prices and diagnostics |
+| [Compare financial statements](guide/financials.md) | Select metrics and periods, check coverage, preserve reporting basis |
+| [Configure and observe a client](guide/configuration.md) | Reuse sessions, pace requests, handle retries and [measure HTTP attempts](guide/observability.md) |
+| [Stream price updates](guide/streaming.md) | Subscribe to available WebSocket price updates |
+| [Improve an MCP server](guide/mcp-observability.md) | Collect optional intent and feedback and validate changes to your tools |
 
 ## Markdown for agents
 
-Start with the [3.8 Markdown index](https://dpguthrie.github.io/yahooquery/3.8/llms.txt) to find one task. The [combined 3.8 guide](https://dpguthrie.github.io/yahooquery/3.8/llms-full.txt) includes the API reference and migration guide. For `Ticker`, use the separate [2.x index](https://dpguthrie.github.io/yahooquery/2.x/llms.txt).
+Guide an agent to the [versioned Markdown index](https://dpguthrie.github.io/yahooquery/3.8/llms.txt), the [combined documentation](https://dpguthrie.github.io/yahooquery/3.8/llms-full.txt), or the [agent integration guide](guide/agents.md). Use **View Markdown** on a current page to open its text directly. Every published documentation page in the navigation has a Markdown counterpart.
+
+## Existing users
+
+Use the [migration guide](guide/migration.md) when upgrading from 2.x. The version selector preserves the older guides and reference pages. See [release notes](release_notes.md) for changes.

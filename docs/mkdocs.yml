@@ -19,17 +19,35 @@ theme:
   features:
     - content.code.copy
     - navigation.top
+    - navigation.tabs
+    - navigation.tabs.sticky
+    - navigation.sections
+    - navigation.indexes
+    - toc.follow
     - search.suggest
     - search.highlight
   palette:
-    primary: black
+    - scheme: default
+      primary: white
+      accent: deep purple
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+    - scheme: slate
+      primary: black
+      accent: deep purple
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
   icon:
     repo: fontawesome/brands/github-alt
-  logo: img/logo-white.png
-  favicon: img/logo-white.png
+  logo: img/logo-purple.png
+  favicon: img/logo-purple.png
   language: en
 
 # Extras
+extra_css:
+  - stylesheets/extra.css
 extra:
   version:
     provider: mike
@@ -43,6 +61,8 @@ extra:
 
 markdown_extensions:
   - admonition
+  - attr_list
+  - md_in_html
   - toc:
       permalink: true
   - pymdownx.superfences
@@ -54,25 +74,37 @@ markdown_extensions:
       emoji_generator: !!python/name:material.extensions.emoji.to_svg
 
 nav:
-  - Get started: index.md
-  - How-to guides:
-      - Configure the client: guide/configuration.md
-      - Work with a portfolio: guide/index.md
-      - Retrieve historical prices: guide/history.md
-      - Convert to pandas or Polars: guide/frames.md
-      - Compare financial statements: guide/financials.md
-      - MCP server:
-          - Connect an MCP host: guide/mcp.md
-          - Improve your MCP server: guide/mcp-observability.md
-      - Observe HTTP requests: guide/observability.md
-      - Stream price updates: guide/streaming.md
-      - Fetch data with asyncio: guide/async.md
-      - Get quotes and fund holdings: guide/quotes.md
-      - Screen symbols and search: guide/discovery.md
+  - Start:
+      - Overview: index.md
+      - Quickstart: quickstart.md
+  - Guides:
+      - Explore market data:
+          - Find instruments and fields: guide/discovery.md
+          - Get quotes and company data: guide/quotes.md
+          - Retrieve historical prices: guide/history.md
+          - Screen investments: guide/screening.md
+          - Research companies: guide/research.md
+          - Track market events: guide/events.md
+          - Explore funds: guide/funds.md
+          - Explore derivatives: guide/derivatives.md
+      - Analyze investments:
+          - Work with a portfolio: guide/index.md
+          - Compare financial statements: guide/financials.md
+          - Convert to pandas or Polars: guide/frames.md
+          - Dates and trading sessions: dates.md
+      - Build applications:
+          - Configure the client: guide/configuration.md
+          - Fetch data with asyncio: guide/async.md
+          - Stream price updates: guide/streaming.md
+          - Observe HTTP requests: guide/observability.md
+  - Agents and MCP:
+      - Integrate with coding agents: guide/agents.md
+      - Connect an MCP host: guide/mcp.md
+      - Connect Codex, Claude Code or your own agent: guide/mcp-agents.md
+      - Improve your MCP server: guide/mcp-observability.md
   - API reference: api.md
-  - Migrate from 2.x: guide/migration.md
-  - How it works:
-      - Dates and trading sessions: dates.md
+  - Troubleshooting:
       - Errors and retries: errors.md
       - Performance: benchmarks.md
+      - Migrate from 2.x: guide/migration.md
   - Changelog: release_notes.md

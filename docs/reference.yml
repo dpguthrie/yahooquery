@@ -42,7 +42,7 @@ arguments:
   country_code: Only for economic events. Supply a two-letter country code such as US or GB. Case is normalized.
   market_status.market: Region whose trading status to request. Defaults to the configured country’s region.
   market_summary.market: Select an index or asset group. Omit to keep Yahoo’s locale default.
-  criteria: 'For equities use eq with exchange, sector or industry, or gt with intradaymarketcap or dayvolume. For all assets use ("region", "eq", "us") or ("intradayprice", operator, number). Operators are eq, gt, gte, lt and lte. Use ("intradayprice", "between", low, high) for a range. Combine with ("all", predicate, predicate) or ("any", predicate, predicate). See [screen limits](../guide/discovery.md#build-a-custom-screen).'
+  criteria: 'For equities use eq with exchange, sector or industry, or gt with intradaymarketcap or dayvolume. For all assets use ("region", "eq", "us") or ("intradayprice", operator, number). Operators are eq, gt, gte, lt and lte. Use ("intradayprice", "between", low, high) for a range. Combine with ("all", predicate, predicate) or ("any", predicate, predicate). See [screen limits](../guide/screening.md#build-a-custom-screen).'
   sort_by: Ask Yahoo to rank by ticker or current price.
   descending: Put the highest values first. False requests ascending order.
   screen.asset_type: Choose one asset class per request.
