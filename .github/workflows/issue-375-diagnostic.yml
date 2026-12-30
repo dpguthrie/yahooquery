@@ -1,0 +1,81 @@
+name: Issue 375 Windows wheel diagnostic
+on:
+  push:
+    branches: [diagnostic/issue-375-windows]
+permissions:
+  contents: read
+jobs:
+  published-wheel:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ["3.7.0", "3.8.1"]
+    steps:
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+        with:
+          version: "0.14.0"
+          python-version: "3.13"
+      - name: Install released wheel and run original example
+        shell: pwsh
+        env:
+          YQ_VERSION: ${{ matrix.version }}
+        run: |
+          Set-Location $env:RUNNER_TEMP
+          uv venv --python 3.13 wheel-test
+          $python = Join-Path $env:RUNNER_TEMP 'wheel-test\Scripts\python.exe'
+          uv pip install --python $python --only-binary :all: --index-url https://pypi.org/simple "yahooquery==$env:YQ_VERSION" "pandas==3.1.2" "pandas-market-calendars==5.7.3"
+          @'
+          import datetime
+          import inspect
+          import platform
+          import sys
+          import traceback
+          from unittest.mock import Mock
+
+          import yahooquery as yq
+          from yahooquery.data import utc_seconds
+          import pandas
+          import pandas_market_calendars
+
+          print("Environment:", sys.version, platform.platform(), platform.machine())
+          print("Installed:", yq.__version__, yq.__file__, pandas.__version__, pandas_market_calendars.__version__)
+          print(inspect.getsource(utc_seconds))
+          # Distinguish the timestamp conversion bug from network failures.
+          for stamp in (-883612800, -157766400, -1, 0, 1700000000):
+              for name, fn in [("stdlib", lambda s: datetime.datetime.fromtimestamp(s, datetime.UTC)), ("yahooquery", utc_seconds)]:
+                  try:
+                      print(name, stamp, fn(stamp))
+                  except Exception as e:
+                      print(name, stamp, type(e).__name__, str(e))
+          symbols = ["^GSPC", "^N225", "^TNX", "XOM"]
+          with yq.Client() as client:
+              history = client.history(symbols, period="max", interval="1d", prepost=False, adjust=True)
+              print("LIVE MAX ERRORS:", history.errors)
+              for symbol, rows in history.data.items():
+                  print("LIVE", symbol, len(rows), rows[0]["timestamp"] if rows else None, rows[-1]["timestamp"] if rows else None)
+              for symbol, error in history.errors.items():
+                  print("LIVE ERROR", symbol)
+                  traceback.print_exception(error)
+              if history.errors:
+                  control = client.history(symbols, period="1y", interval="1d", prepost=False, adjust=True)
+                  print("LIVE 1Y CONTROL ERRORS:", control.errors)
+                  print("LIVE 1Y CONTROL ROWS:", {s: len(rows) for s, rows in control.data.items()})
+          # A deterministic chart response reproducing the pre-1970 case on
+          # each published wheel, even if the live Yahoo endpoint is unavailable.
+          chart = {"meta": {"exchangeTimezoneName": "America/New_York", "dataGranularity": "1d"},
+                   "timestamp": [-157766400, 86400],
+                   "indicators": {"quote": [{"open": [2, 4], "high": [4, 8], "low": [1, 2], "close": [4, 8], "volume": [1, 2]}], "adjclose": [{"adjclose": [2, 4]}]}}
+          response = Mock(status_code=200, ok=True, headers={}, url="https://finance.yahoo.com", text="")
+          response.json.return_value = {"chart": {"result": [chart], "error": None}}
+          session = Mock()
+          session.request.return_value = response
+          with yq.Client(session=session, workers=1, retries=0) as client:
+              history = client.history(symbols, period="max", interval="1d", prepost=False, adjust=True)
+              print("FIXTURE ERRORS:", history.errors)
+              print("FIXTURE ROWS:", {s: len(rows) for s, rows in history.data.items()})
+              if yq.__version__ == "3.8.1":
+                  assert not history.errors and all(len(rows) == 2 for rows in history.data.values())
+          '@ | Set-Content -Encoding utf8 diagnostic.py
+          & $python -I diagnostic.py
