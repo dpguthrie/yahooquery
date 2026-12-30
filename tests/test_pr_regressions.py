@@ -8,6 +8,7 @@ import pytest
 from yahooquery import ResponseError
 
 from .conftest import chart, envelope, reply
+from .test_parity import compare
 
 
 def test_pr348_sensex_max_daily(client, session):
@@ -28,6 +29,44 @@ def test_pr348_sensex_max_daily(client, session):
     # Yahoo silently downsampled range=max on the original symbol.
     params = session.request.call_args.kwargs["params"]
     assert "range" not in params and params["period1"] == -883612800
+
+
+@pytest.mark.parametrize("simulate_windows", [False, True])
+def test_issue375_max_history_before_unix_epoch(session, monkeypatch, simulate_windows):
+    """Windows gmtime rejects valid negative Unix timestamps."""
+
+    class WindowsDatetime(datetime):
+        @classmethod
+        def fromtimestamp(cls, stamp, tz=None):
+            if stamp < 0:
+                raise OSError(22, "Invalid argument")
+            return super().fromtimestamp(stamp, tz)
+
+    monkeypatch.setattr("yahooquery.data.time.time", lambda: 1700000000)
+    if simulate_windows:
+        monkeypatch.setattr("yahooquery.data.datetime", WindowsDatetime)
+    symbols = ["^GSPC", "^N225", "^TNX", "XOM"]
+    first = datetime(1965, 1, 5, 15, tzinfo=UTC)
+    last = datetime(1970, 1, 5, 15, tzinfo=UTC)
+    times = [int(t.timestamp()) for t in (first, last)]
+    data = chart(times, open=[2, 4], high=[4, 8], low=[1, 2], close=[4, 8])
+    data["indicators"]["adjclose"] = [{"adjclose": [2, 4]}]
+    data["events"] = {"dividends": {str(times[0]): {"amount": 1, "date": times[0]}}}
+    result = compare(
+        session,
+        "history",
+        [symbols],
+        {"period": "max", "interval": "1d", "prepost": False, "adjust": True},
+        [envelope("chart", [data]) for _ in symbols],
+    )
+    for symbol in symbols:
+        rows = result.data[symbol]
+        assert [r["timestamp"] for r in rows] == [first, last]
+        assert [r["date"] for r in rows] == [date(1965, 1, 5), date(1970, 1, 5)]
+        assert [r["close"] for r in rows] == [2, 4]
+        assert [r["open"] for r in rows] == [1, 2]
+        assert rows[0]["dividends"] == 1
+        assert result.actions().data[symbol][0]["timestamp"] == first
 
 
 def test_pr348_wrong_granularity(client, session):

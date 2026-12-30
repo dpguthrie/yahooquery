@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 import time
 from collections.abc import Callable, Iterable
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from math import isfinite
 from urllib.parse import quote
 
@@ -280,8 +280,9 @@ def utc_seconds(stamp: int) -> datetime:
     if type(stamp) is not int:
         raise ResponseError("Expected integer Unix seconds")
     try:
-        return datetime.fromtimestamp(stamp, UTC)
-    except (OverflowError, OSError, ValueError) as exc:
+        # Windows gmtime cannot convert timestamps before 1970.
+        return datetime(1970, 1, 1, tzinfo=UTC) + timedelta(seconds=stamp)
+    except OverflowError as exc:
         raise ResponseError("Invalid Unix timestamp") from exc
 
 

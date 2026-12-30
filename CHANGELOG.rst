@@ -1,6 +1,11 @@
 Change Log
 ==========
 
+3.8.1
+-----
+
+- Fix historical price and corporate action timestamps before 1970 on Windows (issue #375).
+
 3.8.0
 -----
 
