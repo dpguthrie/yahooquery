@@ -1,6 +1,6 @@
 # Fetch your first price history
 
-Use the **yahooquery 3.6.0 package** to request data from Yahoo Finance’s unofficial endpoints. If your code uses the 2.x `Ticker` class, see [Migrating from 2.x](guide/migration.md).
+Use the **yahooquery 3.7.0 package** to request data from Yahoo Finance’s unofficial endpoints. If your code uses the 2.x `Ticker` class, see [Migrating from 2.x](guide/migration.md).
 
 ## Install yahooquery
 
@@ -9,11 +9,11 @@ Use Python 3.11 or later. Install the package in a virtual environment.
 ```sh
 python -m venv .venv
 source .venv/bin/activate
-python -m pip install "yahooquery==3.6.0"
+python -m pip install "yahooquery==3.7.0"
 python -c "import yahooquery as yq; print(yq.__version__)"
 ```
 
-On Windows PowerShell, activate the environment with `.venv\Scripts\Activate.ps1`. Check that the printed version is `3.6.0`. No DataFrame library or Yahoo account is required for this example.
+On Windows PowerShell, activate the environment with `.venv\Scripts\Activate.ps1`. Check that the printed version is `3.7.0`. No DataFrame library or Yahoo account is required for this example.
 
 ## Compare two closing prices
 
@@ -46,10 +46,11 @@ On success you’ll see a line for AAPL and another for MSFT. The date uses the 
 - [Select dates and corporate actions](guide/history.md) or [label overnight sessions](dates.md).
 - [Explore metric names, quote fields and screeners offline](guide/discovery.md#explore-names-offline).
 - [Compare financial statements](guide/financials.md) in long or wide form.
+- [Stream price updates](guide/streaming.md) for one or more symbols.
 - [Run requests with asyncio](guide/async.md) in a script or notebook.
 - [Connect an MCP host](guide/mcp.md) to a local read-only server.
 - [Look up a method signature](api.md) and its defaults.
 
 ## Markdown for agents
 
-Start with the [3.6 Markdown index](https://dpguthrie.github.io/yahooquery/3.6/llms.txt) to find one task. The [combined 3.6 guide](https://dpguthrie.github.io/yahooquery/3.6/llms-full.txt) includes the API reference and migration guide. For `Ticker`, use the separate [2.x index](https://dpguthrie.github.io/yahooquery/2.x/llms.txt).
+Start with the [3.7 Markdown index](https://dpguthrie.github.io/yahooquery/3.7/llms.txt) to find one task. The [combined 3.7 guide](https://dpguthrie.github.io/yahooquery/3.7/llms-full.txt) includes the API reference and migration guide. For `Ticker`, use the separate [2.x index](https://dpguthrie.github.io/yahooquery/2.x/llms.txt).

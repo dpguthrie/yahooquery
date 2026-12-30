@@ -27,6 +27,16 @@ for engine in ('pandas', 'polars', 'calendars', 'mcp'):
     module = 'pandas_market_calendars' if engine == 'calendars' else engine
     assert module not in sys.modules
     assert (importlib.util.find_spec(module) is not None) == (engine in extras), module
+assert 'websockets' not in sys.modules and 'google.protobuf' not in sys.modules
+if "stream" in extras:
+    assert yahooquery.stream_quotes("AAPL") is not None
+else:
+    try:
+        yahooquery.stream_quotes("AAPL")
+    except ImportError as exc:
+        assert "yahooquery[stream]" in str(exc)
+    else:
+        raise AssertionError("Unexpected streaming dependencies")
 import shutil
 import subprocess
 command = shutil.which("yahooquery-mcp")

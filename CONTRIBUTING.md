@@ -34,13 +34,14 @@ uv run --locked --extra dev python docs/build.py
 uv build --out-dir dist/check
 python3 tools/check_wheel.py dist/check/*.whl --python 3.11
 python3 tools/check_wheel.py dist/check/*.whl --python 3.11 --extras mcp
+python3 tools/check_wheel.py dist/check/*.whl --python 3.11 --extras stream
 python3 tools/check_wheel.py dist/check/*.whl --python 3.11 --extras calendars
 python3 tools/check_wheel.py dist/check/*.whl --python 3.11 --extras polars
-python3 tools/check_wheel.py dist/check/*.whl --python 3.12 --extras calendars,pandas,polars,mcp
+python3 tools/check_wheel.py dist/check/*.whl --python 3.12 --extras calendars,pandas,polars,mcp,stream
 python3 tools/check_wheel.py dist/check/*.whl --python 3.13 --extras pandas
-python3 tools/check_wheel.py dist/check/*.whl --python 3.14 --extras calendars,pandas,polars,mcp
+python3 tools/check_wheel.py dist/check/*.whl --python 3.14 --extras calendars,pandas,polars,mcp,stream
 python3 tools/check_wheel.py dist/check/*.whl --python 3.15
-python3 tools/check_wheel.py dist/check/*.whl --python 3.15 --extras calendars,pandas,polars,mcp
+python3 tools/check_wheel.py dist/check/*.whl --python 3.15 --extras calendars,pandas,polars,mcp,stream
 ```
 
 Run `YAHOOQUERY_LIVE=1 uv run --all-extras pytest -W error` separately for public Yahoo checks. Run `uv run --all-extras python tools/benchmark_history.py` for the synthetic [history benchmark](docs/docs/benchmarks.md). The publish workflow runs on a published GitHub release with a tag matching the package version, optionally prefixed by `v`.
