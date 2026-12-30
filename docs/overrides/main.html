@@ -1,11 +1,15 @@
 {% extends "base.html" %}
 
-{% block announce %}
-  {% if config.extra.archive %}
+{% block announce -%}
+  {%- if config.extra.archive -%}
     You’re reading the 2.x docs. Some Yahoo endpoints have changed.
     <a href="{{ base_url }}/../{{ config.extra.latest }}/guide/migration/">Migrate from 2.x</a>
-  {% else %}
-    Using Ticker, Screener or Research?
-    <a href="{{ base_url }}/../2.x/">Read the 2.x docs</a>
+  {%- endif -%}
+{%- endblock %}
+
+{% block content %}
+  {% if not config.extra.archive and page and page.file %}
+    <a class="yq-markdown-link" href="{{ base_url }}/{{ page.file.src_uri }}">View Markdown</a>
   {% endif %}
+  {{ super() }}
 {% endblock %}

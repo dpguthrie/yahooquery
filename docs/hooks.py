@@ -373,21 +373,24 @@ def on_files(files, config):
 
 
 def on_nav(nav, config, files):
-    """Mirror published pages so relative links work in Markdown too."""
+    """Mirror all pages and group the Markdown index by workflow."""
     site = Path(config.site_dir)
     version = config.extra.get("archive", VERSION)
     index = [f"# yahooquery {version}", ""]
     if not config.extra.get("archive"):
         index.extend(
             [
-                "Start with `import yahooquery as yq`. "
-                "Use `yq.Client` for sync calls or await `yq.AsyncClient` methods. "
-                "Check `result.errors` before conversion. `Ticker` belongs to 2.x.",
+                "> Python access to Yahoo Finance data: quotes, prices, statements, "
+                "screening, research, streaming, and a local MCP server.",
+                "",
+                "Use `yq.Client` for synchronous requests or await "
+                "`yq.AsyncClient` methods. Check `result.errors` before conversion. "
+                "Use the documentation matching your installed version.",
                 "",
             ]
         )
-    index.extend(["## Documentation", ""])
     full = []
+    previous_group = None
     for page in nav.pages:
         uri = page.file.src_uri
         source = page.file.content_string
@@ -399,10 +402,13 @@ def on_nav(nav, config, files):
             title = "Ticker, Screener and Research"
         if uri == "index.md":
             title = f"Getting started with yahooquery {version}"
-        if uri == "api.md":
-            index.extend(["", "## API reference", ""])
-        if uri == "guide/migration.md":
-            index.extend(["", "## Migration and behavior", ""])
+        group = (
+            " / ".join(ancestor.title for ancestor in reversed(list(page.ancestors)))
+            or "Documentation"
+        )
+        if group != previous_group:
+            index.extend(["", f"## {group}", ""])
+            previous_group = group
         index.append(f"- [{title}]({config.site_url}{uri})")
         if uri != "release_notes.md":
             full.append(source)

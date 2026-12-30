@@ -35,3 +35,11 @@ Each shortcut returns a `yq.Result` with the selected module or section under ea
 | Earnings and analysts | `calendar_events`, `earnings`, `earning_history`, `earnings_trend`, `grading_history`, `recommendation_trend`, `index_trend`, `industry_trend` |
 | Ownership | `major_holders`, `share_purchase_activity`, `insider_holders`, `insider_transactions`, `institution_ownership`, `fund_ownership` |
 | Funds | `fund_profile`, `fund_performance`, `fund_holding_info`, `fund_top_holdings`, `fund_sector_weightings`, `fund_category_holdings`, `fund_equity_holdings`, `fund_bond_holdings`, `fund_bond_ratings` |
+
+
+## Continue your research
+
+For specialized workflows, use [fund holdings and allocations](funds.md),
+[options and futures](derivatives.md), [financial statements](financials.md),
+or [news and analyst research](research.md). Choose a single
+[portfolio client](index.md) to reuse connections across related requests.
