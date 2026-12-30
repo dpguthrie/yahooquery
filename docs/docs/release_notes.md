@@ -1,5 +1,12 @@
 # Release Notes
 
+3.8.0
+-----
+
+- Extend the optional MCP server with application-owned tools and client configuration without forking the package.
+- Opt into tool observations with timing, outcomes and optional agent intent. The default server exports no telemetry.
+- Learn to collect agent feedback, investigate recurring problems and evaluate changes in the MCP improvement guide.
+
 3.7.0
 -----
 
