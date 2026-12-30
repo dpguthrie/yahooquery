@@ -49,14 +49,15 @@ MODULES = {
 
 
 def compare(session, method, args, options, responses):
+    # Replay positional fixtures in order. Separate scheduler tests cover concurrency.
     session.request.side_effect = list(responses)
-    with Client(session=session) as client:
+    with Client(session=session, workers=1) as client:
         sync = getattr(client, method)(*args, **options)
     other = AsyncMock()
     other.request.side_effect = list(responses)
 
     async def run():
-        async with AsyncClient(session=other) as client:
+        async with AsyncClient(session=other, workers=1) as client:
             return await getattr(client, method)(*args, **options)
 
     result = asyncio.run(run())
