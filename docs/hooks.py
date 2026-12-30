@@ -380,7 +380,10 @@ def on_files(files, config):
         "See [financial statements](../guide/financials.md) or "
         "[match metrics to company filings](../guide/filings.md).",
         "**Shown under** gives the immediate parent in Yahoo's statement layout. "
-        "The letters in parentheses identify the layouts where that placement occurs. "
+        "The letters in parentheses identify which layouts use that parent.",
+        "**Layout key**  \n"
+        "`N` = Normal (general corporate), `B` = Bank, "
+        "`I` = Insurance company, `V` = Investment company.",
         "Top level means no parent. Section means a heading without its own metric. "
         "Valuation measures sit outside the statements. "
         "A group can include overlapping or alternative rows. "
