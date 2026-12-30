@@ -35,13 +35,14 @@ print(yq.quote_fields())
 
 | Function | Return value | How to use it |
 | --- | --- | --- |
-| `yq.financial_metrics(statement="all", *, query="")` | Dictionary of canonical names to Yahoo IDs | Pass the names to `metrics`. Choose `all`, `income_statement`, `balance_sheet`, `cash_flow` or `valuation`. |
+| `yq.financial_metrics(statement="all", *, query="", frequency=None)` | Dictionary of canonical names to Yahoo IDs | Pass the names to `metrics`. Choose `all`, `income_statement`, `balance_sheet`, `cash_flow` or `valuation`. |
 | `yq.predefined_screeners()` | Dictionary of screen names to titles | Pass names to `screeners()`. |
-| `yq.screener_fields()` | Dictionary of fields to tuples of operators | Build [custom predicates](#build-a-custom-screen) for `screen()`. |
+| `yq.screener_schema(asset_type="equity")` | Dictionary of fields with `kind`, `unit` and `operators` | Choose `equity`, `etf` or `mutualfund`. |
+| `yq.screener_fields(asset_type="equity")` | Dictionary of fields to tuples of operators | Build [custom predicates](#build-a-custom-screen) for `screen()`. |
 | `yq.summary_modules()` | Tuple of known module names | Pass one or more to `summary()`. |
 | `yq.quote_fields()` | Tuple of core field names | Check individual `quotes()` rows for available fields. Yahoo may omit fields or add others. |
 
-Metric search ignores case and whitespace. It matches substrings of names, aliases and Yahoo IDs. An empty query lists every metric in the chosen statement. No matches returns an empty dictionary. An unknown statement raises `ValueError`. These catalogs describe what the package recognizes. Availability depends on the instrument and Yahoo's response.
+Set `frequency` to `annual`, `quarterly`, `monthly` or `trailing` to restrict results to eligible series. Metric search ignores case and whitespace. It matches substrings of names, aliases and Yahoo IDs. An empty query lists every metric in the chosen statement. No matches returns an empty dictionary. An unknown statement raises `ValueError`. These catalogs describe what the package recognizes. Availability depends on the instrument and Yahoo's response.
 
 ## Find instruments and compare sectors
 
@@ -145,3 +146,31 @@ Use the same basis when comparing actuals with estimates. Omit it for Yahoo’s 
 Compare `earningsEstimate`, `revenueEstimate`, `epsTrend` and `epsRevisions` by `period`. Use industry and index trends for peer context. Retain missing periods. For fund costs and holdings see `fund_profile()` and `fund_top_holdings()`. An announced dividend and a historical distribution describe different events.
 
 Share observations run from the inclusive start to the exclusive end. Each source observation has an index. Counts can repeat or disagree at one instant. They differ from weighted-average shares used for EPS. Keep `TotalRevenue` and `TotalRevenueAsReportedSupplemental` separate because they can differ for financial institutions.
+
+### Equity filters
+
+Combine one or more of these predicates with region and price. All five require `asset_type="equity"`. Use `yq.screener_schema("equity")` to inspect the accepted operators offline. The client rejects incompatible predicates before sending a request.
+
+| Predicate | Value |
+| --- | --- |
+| `("exchange", "eq", "NMS")` | Yahoo exchange code, 1–10 uppercase letters or digits |
+| `("sector", "eq", "Technology")` | Exact Yahoo sector name |
+| `("industry", "eq", "Semiconductors")` | Exact Yahoo industry name |
+| `("intradaymarketcap", "gt", 1000000000)` | Market capitalization above the threshold in Yahoo's listing units |
+| `("dayvolume", "gt", 1000000)` | More than this many shares traded |
+
+Names accept 1–100 printable characters without surrounding whitespace. Numeric thresholds must be finite and nonnegative. Market capitalization thresholds can use different scales across exchanges. In particular, a price quoted in pence can have a returned `marketCap` in pounds. Check the listing currency and units before comparing results.
+
+```python
+import yahooquery as yq
+
+with yq.Client() as client:
+    result = client.screen(
+        ("all", ("region", "eq", "us"), ("sector", "eq", "Technology"),
+         ("dayvolume", "gt", 1000000)),
+        limit=10, descending=False,
+    )
+print(result.to_records())
+```
+
+When you need several summary modules for the same symbols, call `client.summary(symbols, modules=["price", "assetProfile", "summaryDetail"])` once. This sends one summary request per symbol.

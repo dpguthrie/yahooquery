@@ -368,3 +368,58 @@ def test_dividend_order_uses_bars(client, session):
         1,
         2,
     ]
+
+
+@pytest.mark.parametrize(
+    "expr",
+    [
+        ("sector", "eq", ""),
+        ("industry", "eq", " x"),
+        ("exchange", "eq", "nyq"),
+        ("sector", "eq", 3),
+        ("dayvolume", "gt", False),
+        ("intradaymarketcap", "gte", 100),
+        ("dayvolume", "gt", float("inf")),
+    ],
+)
+def test_bad_equity_field(client, session, expr):
+    with pytest.raises(ValueError):
+        client.screen(expr)
+    session.request.assert_not_called()
+
+
+def test_equity_paging_and_asset_check(client, session):
+    expr = (
+        "all",
+        ("exchange", "eq", "NMS"),
+        ("industry", "eq", "Semiconductors"),
+        ("dayvolume", "gt", 0),
+    )
+    for asset in ("etf", "mutualfund"):
+        with pytest.raises(ValueError):
+            client.screen(expr, asset_type=asset)
+    session.request.assert_not_called()
+
+    def page(pos, kind):
+        return envelope(
+            "finance",
+            [
+                dict(
+                    start=pos,
+                    count=1,
+                    total=4,
+                    quotes=[dict(symbol=f"A{pos}", quoteType=kind)],
+                )
+            ],
+        )
+
+    session.request.side_effect = [
+        reply(text="crumb"),
+        page(1, "EQUITY"),
+        page(2, "EQUITY"),
+        page(1, "EQUITY"),
+        page(2, "ETF"),
+    ]
+    assert [r["rank"] for r in client.screen(expr, offset=1, limit=2).data] == [2, 3]
+    with pytest.raises(ResponseError):
+        client.screen(expr, offset=1, limit=2)

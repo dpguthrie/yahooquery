@@ -13,7 +13,7 @@ from yahooquery import AsyncClient, Client, HistoryResult, Result, __version__
 from yahooquery.constants import COUNTRIES, INTERVALS, MODULES_DICT, PERIODS, SCREENERS
 from yahooquery.discovery import Market
 from yahooquery.fields import FINANCIAL_FIELDS
-from yahooquery.financials import Frequency, Statement
+from yahooquery.financials import Frequency, Statement, frequencies
 from yahooquery.history import HistoryEvent
 from yahooquery.result import Layout
 
@@ -164,7 +164,11 @@ def method_page(owner, name, description, data, subscriber):
     method = getattr(owner, name)
     sig = inspect.signature(method)
     sig = sig.replace(parameters=list(sig.parameters.values())[1:])
-    if str(sig.return_annotation).partition("[")[0] in {"Result", "HistoryResult"}:
+    if str(sig.return_annotation).partition("[")[0] in {
+        "Result",
+        "HistoryResult",
+        "FinancialResult",
+    }:
         sig = sig.replace(return_annotation=f"yq.{sig.return_annotation}")
     yield f"# yq.{owner.__name__}.{name}"
     yield description
@@ -302,7 +306,8 @@ def on_files(files, config):
         "All results support [local conversion](guide/frames.md).",
         "## Local catalogs",
         "Use `yq.financial_metrics()`, `yq.summary_modules()`, `yq.quote_fields()`, "
-        "`yq.predefined_screeners()` and `yq.screener_fields()` without a client. "
+        "`yq.predefined_screeners()`, `yq.screener_fields()` and "
+        "`yq.screener_schema()` without a client. "
         "See [catalog reference](guide/discovery.md#explore-names-offline).",
         "## Summary modules",
         choices(sorted(MODULES_DICT)),
@@ -333,6 +338,9 @@ def on_files(files, config):
         metrics.extend(
             [
                 f"## {statement}",
+                "Allowed frequencies include "
+                + choices(frequencies(next(iter(fields))))
+                + ".",
                 "| Metric | Yahoo ID |\n| --- | --- |\n"
                 + "\n".join(
                     f"| `{key}` | `{value}` |" for key, value in sorted(fields.items())

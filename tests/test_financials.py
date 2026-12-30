@@ -169,3 +169,45 @@ def test_frame_layout_and_partial_data(client, session, engine):
     empty = client.balance_sheet("A", metrics="TotalAssets")
     assert list(getattr(empty, "to_" + engine)(layout="wide").columns) == keys
     assert session.request.call_count == 3
+
+
+def test_statement_coverage_and_latest_quarter(session):
+    from .test_parity import compare
+
+    latest = point(0, asOfDate="2026-09-30")
+    payload = envelope(
+        "timeseries",
+        [series("EQT07_3M", point(3), latest), series("EQBQ4_3M", point(2))],
+    )
+    r = compare(
+        session,
+        "financials",
+        ["A B"],
+        dict(
+            metrics=["TotalRevenue", "BasicEPS", "TotalAssets"],
+            frequency="quarterly",
+            trailing=True,
+        ),
+        [payload, envelope("timeseries", [])],
+    )
+    assert r.unsupported == ["trailingTotalAssets"]
+    assert r.missing["A"] == [
+        "quarterlyTotalAssets",
+        "trailingTotalRevenue",
+        "trailingBasicEPS",
+    ]
+    assert len(r.missing["B"]) == 5
+    assert "EQYZU_TTM" not in session.request.call_args.kwargs["params"]["type"]
+    assert r.to_records(layout="wide")[-1]["TotalRevenue"] == 0
+    assert "BasicEPS" not in r.to_records(layout="wide")[-1]
+
+
+def test_monthly_and_failed_symbol_coverage(client, session):
+    with pytest.raises(ValueError, match="monthly"):
+        client.income_statement("A", frequency="monthly")
+    session.request.assert_not_called()
+    session.request.return_value = reply({}, status=404)
+    r = client.financials("A", frequency="monthly", metrics=["MarketCap", "NetIncome"])
+    assert session.request.call_args.kwargs["params"]["type"] == "EQIBT_1M"
+    assert r.unsupported == ["monthlyNetIncomeAfterNonControllingMinorityInterests"]
+    assert r.missing == {} and r.errors["A"].status == 404

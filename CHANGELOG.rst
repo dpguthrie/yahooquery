@@ -1,6 +1,13 @@
 Change Log
 ==========
 
+3.5.0
+-----
+
+- Find eligible financial metrics by frequency and inspect missing and unsupported series separately from symbol errors.
+- Filter equities by exchange, sector, industry, market capitalization and trading volume. Inspect field types, units and operators offline.
+- Use the same frequency and equity filters through the optional MCP server.
+
 3.4.1
 -----
 

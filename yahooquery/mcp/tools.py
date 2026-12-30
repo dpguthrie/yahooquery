@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field, StringConstraints
 
 import yahooquery as yq
 from yahooquery.fields import FINANCIAL_FIELDS
-from yahooquery.financials import Statement
+from yahooquery.financials import Frequency, Statement, frequencies
 
 from .models import (
     Bar,
@@ -31,6 +31,9 @@ Symbol = Annotated[
 Metric = Annotated[str, StringConstraints(pattern=r"^[A-Za-z][A-Za-z0-9]{0,99}$")]
 Price = Annotated[float, Field(ge=0, allow_inf_nan=False)]
 Region = Annotated[str, StringConstraints(pattern=r"^[a-z]{2}$")]
+Label = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)
+]
 MAX_OFFSET = 1000
 
 
@@ -118,15 +121,19 @@ class SearchMetrics(Page):
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)
     ]
     statement: Statement = "all"
+    frequency: Frequency | None = None
 
     async def fetch(self, client: yq.AsyncClient) -> yq.Result:
-        matches = yq.financial_metrics(self.statement, query=self.query)
+        matches = yq.financial_metrics(
+            self.statement, query=self.query, frequency=self.frequency
+        )
         rows = {
             name: {
                 "statement": next(
                     k for k, fields in FINANCIAL_FIELDS.items() if name in fields
                 ),
                 "yahooId": code,
+                "frequencies": frequencies(name),
             }
             for name, code in matches.items()
         }
@@ -154,19 +161,28 @@ class Financials(Request):
             "TotalRevenue, BasicEPS or TotalAssets. Use search_financial_metrics."
         ),
     )
-    frequency: Literal["annual", "quarterly", "trailing"] = "annual"
+    frequency: Frequency = "annual"
 
     async def fetch(self, client: yq.AsyncClient) -> yq.Result:
         return await client.financials(
             self.symbols, metrics=self.metrics, frequency=self.frequency
         )
 
+    def project(self, result, meta):
+        if isinstance(result, yq.FinancialResult):
+            meta.unsupported = result.unsupported
+            meta.missing = result.missing
+        return super().project(result, meta)
+
 
 class Screen(Page):
-    """Screen by region and inclusive price bounds in listing currency."""
+    """Screen by region and price. Only equities accept additional filters."""
 
     output = Output[Match]
-    invalid_input = "Check the region and ensure min_price does not exceed max_price."
+    invalid_input = (
+        "Check min_price and max_price. Only equities support exchange, "
+        "sector, industry, market_cap_gt and volume_gt."
+    )
     regions: list[Region] = Field(
         min_length=1,
         max_length=5,
@@ -175,6 +191,18 @@ class Screen(Page):
     asset_type: Literal["equity", "etf", "mutualfund"] = "equity"
     min_price: Price | None = None
     max_price: Price | None = None
+    exchange: Annotated[str, StringConstraints(pattern=r"^[A-Z0-9]{1,10}$")] | None = (
+        None
+    )
+    sector: Label | None = None
+    industry: Label | None = None
+    market_cap_gt: Price | None = Field(
+        default=None,
+        description="Exclusive minimum in Yahoo listing units. Check scale.",
+    )
+    volume_gt: Price | None = Field(
+        default=None, description="Strict lower bound in shares."
+    )
     sort_by: Literal["ticker", "intradayprice"] = "ticker"
     descending: bool = True
 
@@ -190,8 +218,20 @@ class Screen(Page):
             price = ("intradayprice", "lte", self.max_price)
         else:
             price = None
+        filters: list[tuple] = [criteria]
+        if price:
+            filters.append(price)
+        for field, op, value in (
+            ("exchange", "eq", self.exchange),
+            ("sector", "eq", self.sector),
+            ("industry", "eq", self.industry),
+            ("intradaymarketcap", "gt", self.market_cap_gt),
+            ("dayvolume", "gt", self.volume_gt),
+        ):
+            if value is not None:
+                filters.append((field, op, value))
         return await client.screen(
-            ("all", criteria, price) if price else criteria,
+            ("all", *filters) if len(filters) > 1 else criteria,
             asset_type=self.asset_type,
             sort_by=self.sort_by,
             descending=self.descending,

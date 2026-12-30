@@ -86,7 +86,12 @@ async def test_local_metric_search(finance):
     tool = "search_financial_metrics"
     page = await call(host, tool, query="total revenue", limit=1)
     assert page["data"] == [
-        {"metric": "TotalRevenue", "statement": "income_statement", "yahooId": "EQT07"}
+        {
+            "metric": "TotalRevenue",
+            "statement": "income_statement",
+            "yahooId": "EQT07",
+            "frequencies": ["annual", "quarterly", "trailing"],
+        }
     ]
     assert page["meta"]["source"] == "yahooquery"
     assert page["meta"]["next_offset"] == 1
@@ -294,3 +299,58 @@ async def test_public_history():
         result = await call(host, "get_price_history", symbols=["AAPL", "MSFT"])
         assert {row["symbol"] for row in result["data"]} == {"AAPL", "MSFT"}
         assert all(row["timestamp"].endswith("Z") for row in result["data"])
+
+
+async def test_equity_screen_fields(finance):
+    host, client = finance
+    client.screen.return_value = yq.Result(
+        [{"rank": 1, "symbol": "A", "marketCap": 10, "regularMarketVolume": 50}]
+    )
+    page = await call(
+        host,
+        "screen_instruments",
+        regions=["us"],
+        exchange="NMS",
+        sector="Technology",
+        industry="Semiconductors",
+        market_cap_gt=5,
+        volume_gt=0,
+    )
+    assert client.screen.await_args.args[0] == (
+        "all",
+        ("region", "eq", "us"),
+        ("exchange", "eq", "NMS"),
+        ("sector", "eq", "Technology"),
+        ("industry", "eq", "Semiconductors"),
+        ("intradaymarketcap", "gt", 5),
+        ("dayvolume", "gt", 0),
+    )
+    assert page["data"][0]["marketCap"] == 10
+    assert page["data"][0]["regularMarketVolume"] == 50
+
+
+async def test_metric_coverage(monkeypatch):
+    from tests.conftest import envelope, reply
+
+    session = AsyncMock()
+    session.request.side_effect = [
+        envelope("timeseries", []),
+        reply({}, status=404),
+        reply({}, status=404),
+    ]
+    monkeypatch.setattr("curl_cffi.requests.AsyncSession", lambda **kwargs: session)
+    async with mcp.Client(server) as host:
+        page = await call(
+            host, "search_financial_metrics", query="TotalAssets", frequency="trailing"
+        )
+        assert not page["data"]
+        args = dict(symbols=["A"], metrics=["TotalAssets"], frequency="trailing")
+        assert (await host.call_tool("get_financials", args)).is_error
+        session.request.assert_not_awaited()
+        args.update(metrics=["TotalRevenue", "TotalAssets"], symbols=["A", "B"])
+        page = await call(host, "get_financials", **args)
+        assert page["meta"]["unsupported"] == ["trailingTotalAssets"]
+        assert page["meta"]["missing"] == {"A": ["trailingTotalRevenue"]}
+        assert page["errors"]["B"]["status"] == 404
+        args.update(symbols=["B"])
+        assert (await host.call_tool("get_financials", args)).is_error

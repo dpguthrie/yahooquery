@@ -13,7 +13,7 @@ If your host accepts an `mcpServers` configuration and [uv](https://docs.astral.
   "mcpServers": {
     "yahooquery": {
       "command": "uvx",
-      "args": ["--from", "yahooquery[mcp]==3.4.1", "yahooquery-mcp"],
+      "args": ["--from", "yahooquery[mcp]==3.5.0", "yahooquery-mcp"],
       "env": {
         "YAHOOQUERY_MAX_REQUESTS_PER_SECOND": "2"
       }
@@ -27,7 +27,7 @@ If the host cannot find `uvx`, use its absolute path. The first launch may take 
 ## Launch with an existing Python environment
 
 ```sh
-python -m pip install 'yahooquery[mcp]==3.4.1'
+python -m pip install 'yahooquery[mcp]==3.5.0'
 python -m yahooquery.mcp
 ```
 
@@ -79,15 +79,17 @@ Find canonical names before calling `get_financials`. This tool searches the ins
 
 Each row contains `metric`, `statement` and `yahooId`. Pass the `metric` value to `get_financials`. Matches describe the catalog and do not guarantee data for a company. Results use [paging](#paging) and report `yahooquery` as the source.
 
+Filter the search with optional `frequency` using the same values as `get_financials`. Each match lists eligible `frequencies`.
+
 ### get_financials
 
-Compare specific financial metrics across fiscal periods. Both `symbols` (1–3) and `metrics` (1–4) are required. Choose `frequency` from `annual` (default), `quarterly` or `trailing`.
+Compare specific financial metrics across fiscal periods. Both `symbols` (1–3) and `metrics` (1–4) are required. Choose `frequency` from `annual` (default), `quarterly`, `monthly` (valuation only) or `trailing`.
 
 ```json
 {"symbols": ["AAPL", "MSFT"], "metrics": ["TotalRevenue", "BasicEPS"], "frequency": "annual"}
 ```
 
-Use [metric names](../api/metrics.md) without frequency prefixes. Balance sheets have no trailing period. Match `metric`, `asOfDate`, `periodType` and `currencyCode` before comparing rows. `reportedValue` and `restatedValue` preserve separate bases. Yahoo may omit some metrics or periods.
+Use [metric names](../api/metrics.md) without frequency prefixes. Balance sheets have no trailing period. Match `metric`, `asOfDate`, `periodType` and `currencyCode` before comparing rows. `reportedValue` and `restatedValue` preserve separate bases. Yahoo may omit some metrics or periods. Check `meta.unsupported` for skipped series and `meta.missing` for absent series by successful symbol. An entirely unsupported request returns a tool error.
 
 ### screen_instruments
 
@@ -102,6 +104,8 @@ Find instruments in one or more regions. Optional price bounds are inclusive and
 | `regions` | Array of 1–5 lowercase two-letter codes. A match in any region qualifies. | Required |
 | `asset_type` | `equity`, `etf`, `mutualfund` | `equity` |
 | `min_price`, `max_price` | Nonnegative numbers with minimum no higher than maximum | No bounds |
+| `exchange`, `sector`, `industry` | Equity only. Use an uppercase exchange code or exact Yahoo sector or industry name. | No filter |
+| `market_cap_gt`, `volume_gt` | Equity only. Exclusive nonnegative lower bounds in Yahoo listing units and shares. See [units](discovery.md#equity-filters). | No filter |
 | `sort_by` | `ticker`, `intradayprice` | `ticker` |
 | `descending` | Boolean | `true` |
 
