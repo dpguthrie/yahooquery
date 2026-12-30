@@ -73,7 +73,7 @@ Configure your MCP client to launch the server over stdio:
   "mcpServers": {
     "yahooquery": {
       "command": "uvx",
-      "args": ["--from", "yahooquery[mcp]==3.8.0", "yahooquery-mcp"]
+      "args": ["--from", "yahooquery[mcp]==3.8.1", "yahooquery-mcp"]
     }
   }
 }
