@@ -34,10 +34,24 @@ print(yq.financial_metrics("income_statement", query="EQ0YG"))
 
 The [full metric catalog](../api/metrics.md) shows where Yahoo places each
 statement metric. The [downloadable CSV](../api/statement-groups.csv) has
-one row per metric and one column for each layout (`N`, `B`, `I`, `V`).
-Use the layout for your symbol. For example, `StaffCosts` appears under
-`SellingGeneralAndAdministrativeExpenses` in N, B and I, and under
-`TotalExpenses` in V.
+one row per metric. Its four layout columns use the same letters you see
+in parentheses in the catalog.
+
+| Code | Statement layout |
+| --- | --- |
+| `N` | Normal (general corporate) |
+| `B` | Bank |
+| `I` | Insurance company |
+| `V` | Investment company |
+
+The names come from [Morningstar's financial statement guidance, section 3](https://advhypo.morningstar.com/Enterprise/VTC/EquityData/EquityDataFeedsFinancialsGuidance.pdf#page=11).
+The placements in the catalog come from Yahoo's public statement layouts.
+
+For example, the `StaffCosts` row lists
+`SellingGeneralAndAdministrativeExpenses` (N, B, I) and `TotalExpenses` (V).
+Read that as “look under SG&A for the first three layouts, or under total
+expenses for the investment company layout.” You still request `StaffCosts`
+in all four cases.
 
 ### Check the layout for a symbol
 
@@ -55,8 +69,9 @@ print(result.errors)
 ```
 
 In this example Kalray returned `N`, JPMorgan Chase `B` and MetLife `I`.
-If Yahoo omits the layout or returns an unfamiliar code, leave the grouping
-unknown. The same industry can have different reporting practices.
+Use the code Yahoo returns for the symbol. It describes the statement layout
+and can differ from the company's industry. If Yahoo omits the layout or
+returns an unfamiliar code, leave the grouping unknown.
 
 ### Read the table in either direction
 
@@ -84,10 +99,14 @@ with open("statement-groups.csv", encoding="utf-8", newline="") as source:
 print(children)
 ```
 
-**A display group is not a formula.** Kalray had values for five of the
-eight possible SG&A rows in 2025. Some measures overlap. Yahoo can also show a calculated total
-such as gross profit at the top level. Check the [filing arithmetic](#check-how-totals-add-up)
-before summing anything.
+**Check the available rows before adding them.**
+[Morningstar describes parent rows as subtotals in its templates](https://advhypo.morningstar.com/Enterprise/VTC/EquityData/EquityDataFeedsFinancialsGuidance.pdf#page=13).
+Yahoo may supply only some of the rows for a symbol and period. For example,
+Kalray had amounts for five of the eight possible SG&A rows in 2025.
+Compare the direct children with the parent on the same basis. Adding both
+a subtotal and its underlying rows double counts expenses. Some calculated
+totals, such as gross profit, appear at the top level.
+[Check the arithmetic against the filing](#check-how-totals-add-up).
 
 The groups reflect the public layouts behind Yahoo's
 [income statement](https://finance.yahoo.com/quote/AAPL/financials/),
@@ -133,6 +152,13 @@ For the year ended 31 December 2025, Yahoo returned these amounts in EUR.
 metric name does not tell you which field will be populated.
 Even the series that matches the filing came back in
 `restatedValue`. Selecting only `reportedValue` would lose both observations.
+
+**Does a restated value mean the company corrected an error?** A populated
+`restatedValue` alone cannot tell you that. For example,
+[Morningstar's guidance on comparative periods, section 2.1](https://advhypo.morningstar.com/Enterprise/VTC/EquityData/EquityDataFeedsFinancialsGuidance.pdf#page=5)
+explains that its restated series can include unchanged figures from a
+later filing. To verify a revision, compare the original filing with the
+same period in a later report and check the notes.
 
 Keep both fields when comparing data. A blank field means Yahoo supplied no
 value there. A zero is a value. Use [the long layout](financials.md#choose-a-table-layout)
