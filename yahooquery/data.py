@@ -166,10 +166,8 @@ def option_rows(chain: dict, symbol: str, expiration: int | None) -> list[dict]:
     result = unwrap(rows, {"expiration", "lastTradeDate"})
     for row in result:
         validate_fields(row, OPTION_SCHEMA)
-        if (
-            expiration is not None
-            and row.get("expiration") is not None
-            and row["expiration"].timestamp() != expiration
+        if expiration is not None and (
+            row.get("expiration") is None or row["expiration"].timestamp() != expiration
         ):
             raise ResponseError("Unexpected option expiration")
     return result

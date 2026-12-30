@@ -88,6 +88,25 @@ class HistoryResult(Result[dict[str, list[dict]]]):
             },
         )
 
+    def diagnostics(
+        self, *, scale_threshold: float = 10.0
+    ) -> Result[dict[str, list[dict]]]:
+        """Flag suspect bars locally without changing or refetching prices."""
+        if type(scale_threshold) not in (int, float) or not 1 < scale_threshold < float(
+            "inf"
+        ):
+            raise ValueError("scale_threshold must be finite and greater than one")
+        data: dict[str, list[dict]] = {}
+        for symbol, bars in self.data.items():
+            findings = data[symbol] = []
+            previous = None
+            for bar in bars:
+                for issue in _price_issues(bar, previous, scale_threshold):
+                    findings.append(dict(bar, issue=issue, previousClose=previous))
+                previous = bar.get("close")
+        schema = {**self._schema, "issue": str, "previousClose": float}
+        return Result(data, self.errors.copy(), "symbol", schema)
+
     def prices(
         self, field: Literal["open", "high", "low", "close", "adjclose"] = "close"
     ) -> Result[list[dict]]:
@@ -133,6 +152,24 @@ class HistoryResult(Result[dict[str, list[dict]]]):
         return Result(
             data, self.errors.copy(), "symbol", {**self._schema, "tradeDate": date}
         )
+
+
+def _price_issues(bar: dict, previous: float | None, threshold: float) -> Iterator[str]:
+    close = bar.get("close")
+    if close is None:
+        yield "missing_close"
+    low, high = bar.get("low"), bar.get("high")
+    if low is not None and high is not None and low > high:
+        yield "inverted_range"
+    for field in ("open", "close"):
+        price = bar.get(field)
+        if price is not None and (
+            (low is not None and price < low) or (high is not None and price > high)
+        ):
+            yield f"{field}_outside_range"
+    if previous is not None and close is not None and min(previous, close) > 0:
+        if max(previous, close) / min(previous, close) >= threshold:
+            yield "scale_change"
 
 
 class ChartWindow(TypedDict, total=False):

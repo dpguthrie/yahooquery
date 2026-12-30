@@ -79,6 +79,7 @@ EXAMPLES = {
     "fund_ownership": '"AAPL"',
     "fund_bond_holdings": '"BND"',
     "fund_bond_ratings": '"BND"',
+    "diagnostics": "scale_threshold=10",
     "with_trade_dates": '"NASDAQ"',
 }
 
