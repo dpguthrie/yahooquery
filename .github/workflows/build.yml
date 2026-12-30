@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os || 'ubuntu-latest' }}
     strategy:
       fail-fast: false
       matrix:
@@ -22,6 +22,9 @@ jobs:
           - python: "3.12"
             extras: --all-extras
           - python: "3.13"
+            extras: --extra dev --extra pandas --extra mcp --extra stream
+          - python: "3.13"
+            os: windows-latest
             extras: --extra dev --extra pandas --extra mcp --extra stream
           - python: "3.14"
             extras: --all-extras
