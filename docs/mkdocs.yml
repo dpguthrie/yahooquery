@@ -61,7 +61,9 @@ nav:
       - Retrieve historical prices: guide/history.md
       - Convert to pandas or Polars: guide/frames.md
       - Compare financial statements: guide/financials.md
-      - Connect an MCP host: guide/mcp.md
+      - MCP server:
+          - Connect an MCP host: guide/mcp.md
+          - Improve your MCP server: guide/mcp-observability.md
       - Observe HTTP requests: guide/observability.md
       - Stream price updates: guide/streaming.md
       - Fetch data with asyncio: guide/async.md

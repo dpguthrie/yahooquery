@@ -354,3 +354,162 @@ async def test_metric_coverage(monkeypatch):
         assert page["errors"]["B"]["status"] == 404
         args.update(symbols=["B"])
         assert (await host.call_tool("get_financials", args)).is_error
+
+
+async def test_custom_tool_registry_and_client_isolation():
+    from yahooquery.mcp.server import create_server
+    from yahooquery.mcp.tools import TOOLS, Quotes
+
+    class OneQuote(Quotes):
+        """Only one ticker at a time."""
+
+        async def fetch(self, client):
+            return await client.quotes(self.symbols[:1])
+
+    client = AsyncMock(spec=yq.AsyncClient)
+    client.__aenter__.return_value = client
+    client.quotes.return_value = yq.Result({"A": {"symbol": "A"}}, {}, "symbol")
+    custom = {"get_quotes": OneQuote, "single_quote": OneQuote}
+    instance = create_server(tools=custom, client_factory=lambda: client)
+    custom.clear()
+    async with mcp.Client(instance) as host, mcp.Client(server) as default:
+        assert {t.name for t in (await host.list_tools()).tools} == {
+            "get_quotes",
+            "single_quote",
+        }
+        assert {t.name for t in (await default.list_tools()).tools} == set(TOOLS)
+        assert (await call(host, "single_quote", symbols=["A", "B"]))["data"][0][
+            "symbol"
+        ] == "A"
+    client.quotes.assert_awaited_once_with(["A"])
+    client.__aenter__.assert_awaited_once()
+    client.__aexit__.assert_awaited_once()
+
+
+async def test_opt_in_observations():
+    from yahooquery.mcp.server import create_server
+
+    client = AsyncMock(spec=yq.AsyncClient)
+    client.__aenter__.return_value = client
+    client.quotes.return_value = yq.Result(
+        {"A": {"symbol": "A", "private": "sensitive"}}, {}, "symbol"
+    )
+    observer = AsyncMock()
+    instance = create_server(
+        client_factory=lambda: client,
+        on_tool_call=observer,
+    )
+    async with mcp.Client(instance) as host:
+        tool = next(
+            t for t in (await host.list_tools()).tools if t.name == "get_quotes"
+        )
+        assert "telemetry" in tool.input_schema["properties"]
+        assert "telemetry" not in tool.input_schema["required"]
+        await call(
+            host, "get_quotes", symbols=["A"], telemetry={"intent": "Compare quotes"}
+        )
+        client.quotes.assert_awaited_once_with(["A"])
+        observation = observer.await_args.args[0]
+        assert observation.tool == "get_quotes"
+        assert observation.intent == "Compare quotes"
+        assert observation.outcome == "success"
+        assert observation.elapsed >= 0
+        assert "sensitive" not in repr(observation)
+
+        client.quotes.return_value = yq.Result(
+            {"A": {"symbol": "A"}},
+            {"B": yq.ResponseError("private", status=404)},
+            "symbol",
+        )
+        await call(host, "get_quotes", symbols=["A", "B"])
+        assert observer.await_args.args[0].outcome == "partial"
+        assert observer.await_args.args[0].intent is None
+        client.quotes.return_value = yq.Result({"A": []}, {}, "symbol")
+        await call(host, "get_quotes", symbols=["A"])
+        assert observer.await_args.args[0].outcome == "empty"
+
+        result = await host.call_tool("get_quotes", {"symbols": []})
+        assert result.is_error
+        assert observer.await_args.args[0].outcome == "error"
+
+        count = client.quotes.await_count
+        result = await host.call_tool(
+            "get_quotes", {"symbols": ["A"], "telemetry": {"intent": "x" * 501}}
+        )
+        assert result.is_error
+        assert client.quotes.await_count == count
+
+        observer.side_effect = RuntimeError("private callback details")
+        await call(host, "get_quotes", symbols=["A"])
+
+
+async def test_default_server_does_not_accept_intent(finance):
+    host, client = finance
+    for tool in (await host.list_tools()).tools:
+        assert "telemetry" not in tool.input_schema["properties"]
+    result = await host.call_tool(
+        "get_quotes", {"symbols": ["A"], "telemetry": {"intent": "private"}}
+    )
+    assert result.is_error and "private" not in result.content[0].text
+    client.quotes.assert_not_awaited()
+
+
+async def test_observations_preserve_financial_coverage():
+    from yahooquery.financials import Metric
+    from yahooquery.mcp.server import create_server
+
+    client = AsyncMock(spec=yq.AsyncClient)
+    client.__aenter__.return_value = client
+    observer = AsyncMock()
+    instance = create_server(client_factory=lambda: client, on_tool_call=observer)
+    rows = yq.Result(
+        {
+            "A": [
+                {
+                    "metric": "trailingTotalRevenue",
+                    "asOfDate": date(2025, 9, 30),
+                    "periodType": "TTM",
+                    "currencyCode": "USD",
+                    "reportedValue": 10,
+                }
+            ]
+        },
+        {},
+        "symbol",
+    )
+    fields = {"revenue": Metric("TotalRevenue", "trailing")}
+    async with mcp.Client(instance) as host:
+        client.financials.return_value = yq.FinancialResult(rows, fields, [])
+        result = await call(
+            host,
+            "get_financials",
+            symbols=["A"],
+            metrics=["TotalRevenue"],
+            frequency="trailing",
+        )
+        assert result["meta"]["missing"] == {"A": []}
+        assert observer.await_args.args[0].outcome == "success"
+        client.financials.return_value = yq.FinancialResult(
+            rows, fields, ["trailingTotalAssets"]
+        )
+        result = await call(
+            host,
+            "get_financials",
+            symbols=["A"],
+            metrics=["TotalRevenue", "TotalAssets"],
+            frequency="trailing",
+        )
+        assert result["meta"]["unsupported"] == ["trailingTotalAssets"]
+        assert observer.await_args.args[0].outcome == "partial"
+        client.financials.return_value = yq.FinancialResult(
+            rows, {**fields, "eps": Metric("BasicEPS", "trailing")}, []
+        )
+        result = await call(
+            host,
+            "get_financials",
+            symbols=["A"],
+            metrics=["TotalRevenue", "BasicEPS"],
+            frequency="trailing",
+        )
+        assert result["meta"]["missing"] == {"A": ["trailingBasicEPS"]}
+        assert observer.await_args.args[0].outcome == "partial"

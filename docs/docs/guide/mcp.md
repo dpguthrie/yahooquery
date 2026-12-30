@@ -13,7 +13,7 @@ If your host accepts an `mcpServers` configuration and [uv](https://docs.astral.
   "mcpServers": {
     "yahooquery": {
       "command": "uvx",
-      "args": ["--from", "yahooquery[mcp]==3.7.0", "yahooquery-mcp"],
+      "args": ["--from", "yahooquery[mcp]==3.8.0", "yahooquery-mcp"],
       "env": {
         "YAHOOQUERY_MAX_REQUESTS_PER_SECOND": "2"
       }
@@ -27,7 +27,7 @@ If the host cannot find `uvx`, use its absolute path. The first launch may take 
 ## Launch with an existing Python environment
 
 ```sh
-python -m pip install 'yahooquery[mcp]==3.7.0'
+python -m pip install 'yahooquery[mcp]==3.8.0'
 python -m yahooquery.mcp
 ```
 
@@ -126,3 +126,49 @@ The server returns the same JSON object in structured content and a text block f
 If a tool reports `isError`, read the text for guidance. Correct invalid inputs or reduce the number of symbols, metrics, days or matches. Results exceeding 100 rows or 32 KiB of compact JSON fail without truncation. Wait after a rate limit. Empty results can be valid.
 
 One `yq.AsyncClient` serves the process until shutdown. Set [client environment variables](configuration.md#environment-variables) in the host before launch. Requests share concurrency, pacing and retry limits. Keep credentials out of prompts and configuration examples.
+
+## Extend the server in your application
+
+The command-line server still exposes the default tools. To customize them
+without forking the package, create your own server in a Python launcher. Supply
+a tool mapping containing the tools you want to expose, including any new
+`Request` subclasses or replacements.
+
+```python
+import asyncio
+
+from pydantic import Field
+
+from yahooquery.mcp.server import create_server, serve
+from yahooquery.mcp.tools import TOOLS, Quotes, Symbol
+
+
+class SingleQuote(Quotes):
+    """Get a quote for exactly one listing."""
+
+    symbols: list[Symbol] = Field(min_length=1, max_length=1)
+
+
+server = create_server(tools={**TOOLS, "get_single_quote": SingleQuote})
+asyncio.run(serve(server))
+```
+
+Use the launcher as your MCP host's command, for example
+`/path/to/python /path/to/launcher.py`. To replace an existing tool, use its
+existing name in the mapping. To expose only selected tools, pass just those
+entries. Each server has its own registry and one client per lifespan. Custom
+tools must be trusted, read-only Python code: the server's annotations describe
+that contract but do not sandbox extensions.
+
+A custom `Request` declares input fields, an `output` model
+(`Output[YourRecord]`), and an async `fetch(client)` returning a
+`yq.Result`. Override `project(result, meta)` for custom result projection.
+The server applies the same validation, error handling and output limits as the
+built-in tools.
+
+## Observe and improve tool usage
+
+For an application-owned launcher, see [Improve your MCP server](mcp-observability.md)
+to opt into observations and intent, collect feedback from your agent, and turn
+recurring issues into repeatable evaluations. The default server does not export
+telemetry.
