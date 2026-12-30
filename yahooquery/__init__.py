@@ -1,5 +1,9 @@
 """Client for Yahoo Finance's unofficial endpoints."""
 
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 from .async_client import AsyncClient
 from .catalog import (
     financial_metrics,
@@ -9,6 +13,7 @@ from .catalog import (
     summary_modules,
 )
 from .client import Client
+from .data import Names
 from .discovery import screener_schema
 from .events import AsyncEventHooks, Event, EventHooks
 from .financials import FinancialResult
@@ -16,7 +21,20 @@ from .history import HistoryResult
 from .result import Result
 from .transport import ResponseError, SessionError, YahooError
 
-__version__ = "3.6.0"
+if TYPE_CHECKING:
+    from .streaming import QuoteStream
+
+
+def stream_quotes(symbols: Names, *, retries: int = 2) -> QuoteStream:
+    """Create an async quote stream. Requires the optional stream extra."""
+    try:
+        from .streaming import QuoteStream
+    except ImportError as exc:
+        raise ImportError("Install yahooquery[stream] to stream quotes") from exc
+    return QuoteStream(symbols, retries=retries)
+
+
+__version__ = "3.7.0"
 __all__ = [
     "AsyncClient",
     "AsyncEventHooks",
@@ -34,5 +52,6 @@ __all__ = [
     "quote_fields",
     "screener_fields",
     "screener_schema",
+    "stream_quotes",
     "summary_modules",
 ]

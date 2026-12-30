@@ -23,7 +23,7 @@ jobs:
         with:
           version: "0.14.0"
           python-version: "3.12"
-      - run: uv sync --locked --extra dev --extra mcp
+      - run: uv sync --locked --extra dev --extra mcp --extra stream
       - name: Check public endpoints
         env:
           YAHOOQUERY_LIVE: "1"

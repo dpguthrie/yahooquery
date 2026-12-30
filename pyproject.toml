@@ -1,6 +1,6 @@
 [project]
 name = "yahooquery"
-version = "3.6.0"
+version = "3.7.0"
 description = "Python wrapper for an unofficial Yahoo Finance API"
 authors = [
     {name = "Doug Guthrie", email = "douglas.p.guthrie@gmail.com"}
@@ -17,13 +17,14 @@ dependencies = [
 ]
 
 [project.urls]
-Documentation = "https://dpguthrie.github.io/yahooquery/3.6/"
+Documentation = "https://dpguthrie.github.io/yahooquery/3.7/"
 Source = "https://github.com/dpguthrie/yahooquery"
 
 [project.scripts]
 yahooquery-mcp = "yahooquery.mcp:main"
 
 [project.optional-dependencies]
+stream = ["websockets>=15,<17", "protobuf>=6.33.5,<8"]
 mcp = ["mcp>=2.4.1,<3", "pydantic>=2.12,<3"]
 pandas = ["pandas>=2.2"]
 polars = ["polars>=1.0"]

@@ -1,5 +1,12 @@
 # Release Notes
 
+3.7.0
+-----
+
+- Install yahooquery[stream] to receive price updates with the async stream_quotes() context manager.
+- Add or remove symbols while reading. On a dropped connection, the stream retries within its budget and restores active subscriptions.
+- Each update carries a symbol, price, UTC timestamp and optional exchange and currency. No streaming dependencies are required for ordinary requests.
+
 3.6.0
 -----
 

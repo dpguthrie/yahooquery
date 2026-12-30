@@ -63,6 +63,7 @@ nav:
       - Compare financial statements: guide/financials.md
       - Connect an MCP host: guide/mcp.md
       - Observe HTTP requests: guide/observability.md
+      - Stream price updates: guide/streaming.md
       - Fetch data with asyncio: guide/async.md
       - Get quotes and fund holdings: guide/quotes.md
       - Screen symbols and search: guide/discovery.md

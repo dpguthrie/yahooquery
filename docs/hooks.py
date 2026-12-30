@@ -289,6 +289,9 @@ def on_files(files, config):
         "Configure headers and proxies directly on any session you supply. "
         "See [configuration precedence](guide/configuration.md#environment-variables).",
         argument_table("Client", inspect.signature(Client)),
+        "## Streaming",
+        "Use [`yq.stream_quotes(symbols, *, retries=2)`](guide/streaming.md) "
+        "as an async context manager with the optional `stream` extra.",
         "## Inputs",
         "Arguments after `*` are keyword-only. "
         "`Names` accepts a string or an iterable of strings. "
