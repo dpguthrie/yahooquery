@@ -42,7 +42,7 @@ store observations where you choose.
 | --- | --- |
 | `tool` | Which tool ran |
 | `elapsed` | Elapsed seconds for the completed call, excluding the observer |
-| `outcome` | `success`, `partial`, `empty`, or `error` |
+| `outcome` | `success`, `partial` (incomplete data or financial coverage), `empty`, or `error` |
 | `intent` | The optional purpose supplied by the agent |
 
 The callback receives no raw arguments, result rows, credentials or transport

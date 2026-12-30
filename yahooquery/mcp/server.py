@@ -164,6 +164,7 @@ def create_server(
         result = await invoke(tool, arguments, ctx.lifespan_context)
         if on_tool_call:
             content = result.structured_content or {}
+            meta = content.get("meta", {})
             outcome: Literal["success", "partial", "empty", "error"]
             if result.is_error:
                 outcome = "error"
@@ -171,6 +172,12 @@ def create_server(
                 outcome = "partial"
             elif not content.get("data"):
                 outcome = "empty"
+            elif (
+                meta.get("empty")
+                or meta.get("unsupported")
+                or any(meta.get("missing", {}).values())
+            ):
+                outcome = "partial"
             else:
                 outcome = "success"
             try:
