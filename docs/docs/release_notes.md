@@ -1,5 +1,11 @@
 # Release Notes
 
+3.6.0
+-----
+
+- Run history.diagnostics() to inspect missing closes, inconsistent price ranges and unusually large moves without changing the data.
+- When requesting one option expiration, treat contracts with an absent or mismatched expiration as a symbol error.
+
 3.5.0
 -----
 

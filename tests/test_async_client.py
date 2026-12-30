@@ -102,6 +102,26 @@ class TestAsyncClient(IsolatedAsyncioTestCase):
         assert [row["regularMarketPrice"] for row in r.to_records()] == [2, 2]
         assert session.request.await_count == 6
 
+    async def test_cancelling_one_session_leaves_another_independent(self):
+        started = asyncio.Event()
+        first, second = AsyncMock(), AsyncMock()
+
+        async def wait(*args, **kwargs):
+            started.set()
+            await asyncio.Event().wait()
+
+        first.request.side_effect = wait
+        second.request.return_value = envelope("chart", [chart([1], close=[3])])
+        async with AsyncClient(session=first) as a, AsyncClient(session=second) as b:
+            pending = asyncio.create_task(a.history("A"))
+            await asyncio.wait_for(started.wait(), 3)
+            result = await asyncio.wait_for(b.history("A"), 3)
+            pending.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await pending
+            assert result.data["A"][0]["close"] == 3
+            second.request.assert_awaited_once()
+
     async def test_cancel_drains_workers_and_releases_slots(self):
         session = AsyncMock()
         ready = asyncio.Event()

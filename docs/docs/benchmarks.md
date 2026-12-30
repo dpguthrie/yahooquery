@@ -23,3 +23,9 @@ The sorted symbol, date and close values matched across clients and calls for al
 Each trial launched a separate process. The first measurement includes client setup, network I/O, parsing and conversion. The repeat immediately requests the same data on the same client. Both exclude imports and interpreter startup. We rotated client order, used five workers, the same Chrome profile, UTC, Python 3.12.13, pandas 2.3.3 and curl-cffi 0.18.0. Each client requested dividends and splits. The legacy test supplied a threaded anonymous session. The 3.0 clients disabled transient retries.
 
 Network conditions, caching and Yahoo throttling can dominate small samples. These measurements describe one environment. For repeatable local comparisons, `tools/benchmark_history.py` simulates 10 ms of latency per request. Its `parse` measurement isolates the conversion of decoded chart arrays into daily bars with a dividend. It excludes simulated latency, JSON decoding and DataFrame conversion. Each chart contains 252 bars. The script reports median elapsed time and peak process memory across three runs. To repeat the network comparison, follow [the contributor instructions](https://github.com/dpguthrie/yahooquery/blob/main/CONTRIBUTING.md#live-history-comparison).
+
+## Avoid repeating requests
+
+Combine overlapping symbol lists in one call when the ranges and options match. For example, `client.history(["AAPL", "MSFT", "msft", "GOOG"], period="5d")` sends three chart requests. Two separate calls for the pairs AAPL/MSFT and MSFT/GOOG send four. Each count assumes a successful first attempt. Calls remain independent, even when they overlap in time.
+
+Use the completed result for `prices()`, `actions()`, `diagnostics()` and conversions. These operations make no requests. When you need fresh data, call the client again. To measure your own workload, count request events with [event hooks](guide/observability.md).

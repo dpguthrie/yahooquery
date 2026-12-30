@@ -335,3 +335,55 @@ def test_partial_month_across_new_year(client, session, interval):
         "A", start="2025-01-01", end="2025-03-01", interval=interval
     )
     assert [r["close"] for r in result.data["A"]] == ([2] if interval == "3mo" else [])
+
+
+def test_diagnostics_keep_bars_and_failures(client, session):
+    data = chart(
+        [1, 2, 3, 4, 5, 6, 7],
+        close=[None, 0, 100, 10, 100, -10, 1],
+        open=[3, None, None, None, None, None, None],
+        high=[2, 1, 99, 10, 100, None, None],
+        low=[1, 2, 3, None, 100, None, None],
+    )
+    session.request.side_effect = [
+        envelope("chart", [data]),
+        reply({}, status=404),
+        envelope("chart", []),
+    ]
+    bars = client.history("A B C")
+    before = bars.to_records(allow_partial=True)
+    result = bars.diagnostics()
+    assert result.errors == bars.errors and list(result.errors) == ["B"]
+    assert result.data["C"] == []
+    assert [r["issue"] for r in result.data["A"]] == [
+        "missing_close",
+        "open_outside_range",
+        "inverted_range",
+        "close_outside_range",
+        "close_outside_range",
+        "scale_change",
+        "scale_change",
+    ]
+    assert result.data["A"][-1]["previousClose"] == 10
+    result.data["A"][0]["close"] = 10
+    assert bars.to_records(allow_partial=True) == before
+    assert session.request.call_count == 3
+
+
+@pytest.mark.parametrize("threshold", [1, 0, -1, True, float("nan"), float("inf"), "2"])
+def test_diagnostic_threshold(client, session, threshold):
+    session.request.return_value = envelope("chart", [])
+    with pytest.raises(ValueError, match="scale_threshold"):
+        client.history("A").diagnostics(scale_threshold=threshold)
+
+
+@pytest.mark.parametrize("engine", ["pandas", "polars"])
+def test_diagnostic_tables(engine, session):
+    pytest.importorskip(engine)
+    data = chart([1, 2], close=[2, 4])
+    bars = compare(session, "history", ["A"], {}, [envelope("chart", [data])])
+    empty = getattr(bars.diagnostics(), "to_" + engine)()
+    table = getattr(bars.diagnostics(scale_threshold=2), "to_" + engine)()
+    assert not len(empty) and list(empty.columns) == list(table.columns)
+    assert list(table["issue"]) == ["scale_change"]
+    assert list(table["previousClose"]) == [2]

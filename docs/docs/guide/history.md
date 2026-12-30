@@ -62,3 +62,30 @@ Both projections run locally and retain per-symbol errors. Check `history.errors
 `prices()` uses exchange-local dates for daily and longer intervals. The same date can represent different closing instants. Intraday bars align by UTC timestamp. Each symbol keeps its own currency. Missing prices stay null. Duplicate cells raise `ValueError`. For adjusted history use `close`. A separate `adjclose` column is available only when Yahoo supplies it and adjustment is off.
 
 `actions()` retains each selected event in the requested range, including events without a matching bar. The range applies to the reported event time, falling back to the bar key when the time is missing. Use `timestamp` for the reported event time and `barTimestamp` for the key Yahoo uses to associate it with a bar. When two events of one kind map to a single bar, that bar’s scalar value is null. Use the individual events to avoid missing either payout. Yahoo can aggregate events before sending a weekly or monthly chart.
+
+## Check price quality
+
+Call `diagnostics()` on a completed history result. It runs locally, keeps the source bars unchanged and returns a `yq.Result` with one row per finding. The same method works after awaiting async history.
+
+```python
+import yahooquery as yq
+
+with yq.Client() as client:
+    bars = client.history(["AAPL", "MSFT"], period="1y")
+
+checks = bars.diagnostics(scale_threshold=10)
+print(checks.errors)
+for row in checks.to_records(allow_partial=True):
+    print(row["symbol"], row["timestamp"], row["issue"], row["close"])
+```
+
+Each row includes the original bar, `previousClose` and an `issue` code. Symbols with no findings map to empty lists. A bar can have several findings. Call `checks.to_pandas()` or `checks.to_polars()` with the corresponding extra installed.
+
+| Code | Meaning |
+| --- | --- |
+| `missing_close` | A returned bar has no close. Zero is a value. |
+| `inverted_range` | Low exceeds high. |
+| `open_outside_range`, `close_outside_range` | The price falls below the available low or above the available high. |
+| `scale_change` | The larger of two adjacent positive closes divided by the smaller is at least `scale_threshold` (default 10, finite and greater than 1). |
+
+These checks describe returned bars only. They cannot identify absent trading sessions. A missing, zero or negative close interrupts scale comparisons. A large move may reflect a split, a unit change or real trading. Check `bars.actions()`, the currency and the exchange before deciding how to handle a flagged price. With `adjust=True`, checks use the adjusted prices you requested.
