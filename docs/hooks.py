@@ -125,10 +125,14 @@ def argument_table(method, signature):
         if kind == "bool":
             options = "`True` or `False`."
         elif kind == "Date":
-            options = (
-                "ISO string, date, datetime or integer Unix seconds. "
-                "Naive values use UTC."
-            )
+            options = "ISO string, date, datetime or integer Unix seconds. "
+            if method in {"history", "dividends"}:
+                options += (
+                    "Date-only bounds filter daily and longer bars by exchange date. "
+                    "Intraday dates and naive datetimes use UTC."
+                )
+            else:
+                options += "Naive values use UTC."
             if method in {"calendar", "reports", "trade_ideas"}:
                 info = (
                     "Inclusive first day." if name == "start" else "Exclusive last day."

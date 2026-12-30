@@ -15,7 +15,13 @@ print(bars.to_records()[:2])
 
 The defaults are `period="ytd"` and `interval="1d"`. For the last five days of hourly bars, pass `period="5d", interval="1h"`. See the [history argument table](../api/history.md#arguments) for supported periods and intervals. Yahoo limits intraday lookback. A one-month minute request uses four seven-day windows.
 
-Either date bound overrides the period. Use ISO strings, Python dates or datetimes, or integer Unix seconds. Naive dates use UTC. If you supply only one bound, the other defaults to 1942-01-01 or the current time.
+Supplying either bound overrides `period`. An omitted start defaults to 1942-01-01. An omitted end defaults to the time of the request.
+
+- For daily and longer intervals, a Python `date` or ISO date like `"2025-02-01"` filters the returned bars by each exchange’s calendar date. A daily bar can start on the previous UTC day.
+- For intraday intervals, a date means midnight UTC. For any interval, use a datetime, ISO timestamp or integer Unix seconds to specify an instant. Naive datetimes use UTC.
+- Yahoo can label a partial five-day, weekly, monthly or quarterly bar before `start`. The client keeps that opening bar and excludes bars labeled at or after `end`. Use daily bars for comparisons across adjacent date ranges.
+
+If no bars fall in the requested range, a successful request returns an empty list for the symbol. Chart metadata can still include the latest market price.
 
 Use `symbol` and `timestamp` as the bar key. See [dates and trading sessions](../dates.md) for exchange-local dates and overnight futures.
 
@@ -55,4 +61,4 @@ Both projections run locally and retain per-symbol errors. Check `history.errors
 
 `prices()` uses exchange-local dates for daily and longer intervals. The same date can represent different closing instants. Intraday bars align by UTC timestamp. Each symbol keeps its own currency. Missing prices stay null. Duplicate cells raise `ValueError`. For adjusted history use `close`. A separate `adjclose` column is available only when Yahoo supplies it and adjustment is off.
 
-`actions()` retains each selected event, including events without a matching bar. Use `timestamp` for the reported event time and `barTimestamp` for the key Yahoo uses to associate it with a bar. When two events of one kind map to a single bar, that bar’s scalar value is null. Use the individual events to avoid missing either payout. Yahoo can aggregate events before sending a weekly or monthly chart.
+`actions()` retains each selected event in the requested range, including events without a matching bar. The range applies to the reported event time, falling back to the bar key when the time is missing. Use `timestamp` for the reported event time and `barTimestamp` for the key Yahoo uses to associate it with a bar. When two events of one kind map to a single bar, that bar’s scalar value is null. Use the individual events to avoid missing either payout. Yahoo can aggregate events before sending a weekly or monthly chart.

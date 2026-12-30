@@ -6,7 +6,7 @@ import time
 from collections import defaultdict
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from math import isfinite
 from typing import Literal, TypedDict
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -166,6 +166,33 @@ def windows(
         yield {"period1": left, "period2": min(last, left + WEEK)}
 
 
+def chart_limits(
+    ranges: list[ChartWindow], interval: str, start: Date | None, end: Date | None
+) -> tuple[date, date] | None:
+    """Use the full request bounds even when Yahoo needs multiple windows."""
+    if start is None and end is None:
+        return None
+
+    def limit(value: Date | None, seconds: int) -> date:
+        if not interval.endswith(("m", "h")):
+            if isinstance(value, date) and not isinstance(value, datetime):
+                return value
+            if isinstance(value, str):
+                try:
+                    return date.fromisoformat(value)
+                except ValueError:
+                    pass
+        return utc_seconds(seconds)
+
+    return limit(start, ranges[0]["period1"]), limit(end, ranges[-1]["period2"])
+
+
+def _resolve_limit(value: date, zone: ZoneInfo) -> datetime:
+    if isinstance(value, datetime):
+        return value
+    return datetime.combine(value, datetime.min.time(), zone)
+
+
 BAR_SCHEMA = {
     "date": date,
     "timestamp": datetime,
@@ -227,6 +254,20 @@ def _columns(data: dict, count: int, adjust: bool) -> dict[str, list]:
     return columns
 
 
+def _overlaps_start(
+    stamp: datetime, start: datetime, interval: str, zone: ZoneInfo
+) -> bool:
+    # Yahoo can label a partial bar with the start of the entire period.
+    if interval not in ("5d", "1wk", "1mo", "3mo"):
+        return False
+    first = _local_day(start, zone)
+    label = _local_day(stamp, zone)
+    if interval in ("5d", "1wk"):
+        return first - label < timedelta(days=5 if interval == "5d" else 7)
+    months = (first.year - label.year) * 12 + first.month - label.month
+    return months < (1 if interval == "1mo" else 3)
+
+
 def chart_rows(
     data: dict,
     *,
@@ -234,6 +275,7 @@ def chart_rows(
     adjust: bool,
     events: tuple[str, ...] = ALL_EVENTS,
     actions: dict | None = None,
+    limits: tuple[date, date] | None = None,
 ) -> list[dict]:
     meta = mapping(data.get("meta", {}), "chart metadata")
     actual = meta.get("dataGranularity")
@@ -253,9 +295,21 @@ def chart_rows(
         zone = ZoneInfo(meta.get("exchangeTimezoneName") or "UTC")
     except (ZoneInfoNotFoundError, ValueError, TypeError) as exc:
         raise ResponseError("Unknown exchange time zone") from exc
+    span = None
+    if limits is not None:
+        first, last = limits
+        span = _resolve_limit(first, zone), _resolve_limit(last, zone)
     rows = []
     for i, stamp in enumerate(timestamps):
         timestamp = utc_seconds(stamp)
+        if span:
+            lower, upper = span
+            if timestamp >= upper:
+                continue
+            if timestamp < lower and not _overlaps_start(
+                timestamp, lower, interval, zone
+            ):
+                continue
         row = {key: values[i] for key, values in columns.items()}
         if adjust:
             _adjust(row)
@@ -267,7 +321,7 @@ def chart_rows(
         source = mapping(data["events"], "events")
         selected = {key: source[key] for key in events if key in source}
         if selected:
-            _add_events(rows, selected, zone, interval, actions)
+            _add_events(rows, selected, zone, interval, actions, span)
     return rows
 
 
@@ -280,17 +334,28 @@ def _action(kind: str, event: dict) -> float | int | None:
 
 
 def _add_events(
-    rows: list[dict], events: dict, zone: ZoneInfo, interval: str, actions: dict | None
+    rows: list[dict],
+    events: dict,
+    zone: ZoneInfo,
+    interval: str,
+    actions: dict | None,
+    span: tuple[datetime, datetime] | None,
 ) -> None:
     by_stamp = {row["timestamp"]: row for row in rows}
     by_day: dict[date, list[dict]] = defaultdict(list)
     for kind, entries in events.items():
-        for key, event in mapping(entries, kind).items():
+        for key, raw in mapping(entries, kind).items():
             try:
                 stamp = utc_seconds(int(key))
             except (ValueError, TypeError, OverflowError) as exc:
                 raise ResponseError(f"Invalid timestamp for {kind}") from exc
-            value = _action(kind, mapping(event, kind))
+            event = mapping(raw, kind)
+            source = (
+                utc_seconds(event["date"]) if event.get("date") is not None else None
+            )
+            if span and not span[0] <= (source or stamp) < span[1]:
+                continue
+            value = _action(kind, event)
             # For weekly/monthly bars the key is the bar time, not event["date"].
             row = by_stamp.get(stamp)
             if row is None and interval == "1d" and rows:
@@ -308,9 +373,7 @@ def _add_events(
                     event=kind,
                     barTimestamp=stamp,
                     barDate=row["date"] if row is not None else None,
-                    timestamp=utc_seconds(event["date"])
-                    if event.get("date") is not None
-                    else None,
+                    timestamp=source,
                 )
                 if actions.setdefault((kind, key), observation) != observation:
                     raise ResponseError(f"Conflicting {kind} event")

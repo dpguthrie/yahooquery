@@ -187,3 +187,11 @@ def test_market_data():
         assert earnings.data and all(
             r["ticker"] in ("AAPL", "MSFT") for r in earnings.data
         )
+
+
+def test_public_daily_end_is_exclusive():
+    from datetime import date
+
+    with Client() as client:
+        result = client.history("BTC-USD", start="2025-05-05", end="2025-05-06")
+    assert [r["date"] for r in result.to_records()] == [date(2025, 5, 5)]
