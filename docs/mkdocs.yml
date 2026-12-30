@@ -90,6 +90,7 @@ nav:
       - Analyze investments:
           - Work with a portfolio: guide/index.md
           - Compare financial statements: guide/financials.md
+          - Match financial metrics to filings: guide/filings.md
           - Convert to pandas or Polars: guide/frames.md
           - Dates and trading sessions: dates.md
       - Build applications:

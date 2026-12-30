@@ -85,6 +85,14 @@ Edit the Markdown under `docs/docs`. Run `uv run --locked --extra dev python doc
 
 Keep method descriptions, return shapes and argument guidance in `docs/reference.yml`. The build reads signatures, defaults, literal choices, screen names and metric IDs from the package. Add a focused example in `docs/hooks.py` when a method needs specific inputs. Run the strict build after changing public methods. Missing method descriptions, missing argument descriptions and invalid example calls fail the build.
 
+When updating financial metrics, keep `docs/docs/api/statement-groups.csv` in
+sync with `yahooquery/fields.py`. Match Yahoo's public statement layouts by
+ID. For each layout (N, B, I, V), record the immediate parent using its
+Python metric name, `Top level` for a root or `Section / …` for a heading.
+Leave absent placements blank. Valuation metrics have no statement placement.
+The docs build checks names and IDs offline. Verify any arithmetic examples
+against the linked filing separately from the display groups.
+
 The build produces one Pages artifact. Material reads `versions.json` to switch between minor releases. Each version has its own search, sitemap, Markdown and agent index. Keep a full Git history and release tags in CI. For 3.x and later, the build uses the last stable `vMAJOR.MINOR.PATCH` tag on this branch for each older minor release. An isolated Python process loads the tagged package and its documentation hooks. The 2.x archive uses saved output from `v2.4.1` without executing the notebook. Unversioned Ticker links keep their heading fragments.
 
 The site root and `latest/` open the current minor release. The Docs workflow builds on pushes to `main` and after Publish succeeds. Pages deployment waits for the package version’s tag on `main`. Verify that the GitHub tag, wheel and PyPI versions agree and test installation in a fresh environment.

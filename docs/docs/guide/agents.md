@@ -39,8 +39,9 @@ select the correct method, period, units, timestamp and output shape.
 - For a name or an ISIN, use [instrument discovery](discovery.md).
 - To compare performance, use [historical prices](history.md). Keep adjusted
   and unadjusted closes distinct and align dates/currencies.
-- To compare statements, use [financial metrics](financials.md); verify
-  frequency, period, currency and reported versus restated basis.
+- To compare statements, [select a metric](financials.md) and [match it to the filing](filings.md).
+  Keep the Yahoo ID, period, currency, scale, sign and value field with the amount.
+  Distinguish a company disclosure from a grouping inferred from its notes.
 - For research or calendars, distinguish publication, event and retrieval
   dates. Report sources and avoid unsupported claims.
 - Inspect errors, missing series and partial data before giving a final

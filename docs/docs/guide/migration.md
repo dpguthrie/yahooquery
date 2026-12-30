@@ -56,6 +56,7 @@ For public research listings use `c.reports()` or `c.trade_ideas()`. Subscriber 
 - The default retry budget is two additional attempts for transient failures. To keep immediate failures, use `yq.Client(retries=0)`. See [Failures and retries](../errors.md#retry-behavior) for cooldowns and authentication.
 - A conflict between your symbol and Yahoo's instrument metadata appears in `result.errors`. Request the canonical listing if Yahoo has renamed a ticker. Child symbols in holdings remain available as `sourceSymbol`.
 - Financial data uses one row per observation. This preserves duplicate dates and missing currencies without an implicit aggregation. Trailing observations require explicit selection. For metric columns use `result.to_pandas(layout="wide")` or `result.to_polars(layout="wide")`. The value type separates reported and restated figures.
+- Check what each financial metric includes before combining 2.x and 3.x history. For example, the old `SellingGeneralAndAdministration` and current `SellingGeneralAndAdministrativeExpenses` can group costs differently even when total operating expenses agree. [Compare the two SG&A figures against a filing](filings.md#why-sga-changed-in-3x).
 - Named statement shortcuts reject metrics from a different statement. Use `c.financials(s, metrics=types)` to select across statements.
 - Select fields by the current names in `yq.fields.FINANCIAL_FIELDS`. Five input aliases resolve to the following fields. Output always uses the current name.
 

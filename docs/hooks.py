@@ -1,6 +1,7 @@
 """Build navigable HTML and standalone Markdown from the same API inventory."""
 
 import ast
+import csv
 import inspect
 from pathlib import Path
 from typing import get_args, get_type_hints
@@ -247,6 +248,43 @@ def on_config(config):
         config.site_url += f"{version.major}.{version.minor}/"
 
 
+def statement_groups(docs_dir):
+    """Check the offline display hierarchy against the current request catalog."""
+    groups = {}
+    expected = {
+        (statement, name, field)
+        for statement, fields in FINANCIAL_FIELDS.items()
+        for name, field in fields.items()
+    }
+    with (Path(docs_dir) / "api/statement-groups.csv").open(encoding="utf-8") as source:
+        rows = csv.reader(source)
+        if next(rows) != ["statement", "metric", "yahoo_id", *"NBIV"]:
+            raise ValueError("Unexpected statement layout columns")
+        for statement, name, field, *parents in rows:
+            key = (statement, name, field)
+            if key not in expected:
+                raise ValueError(f"Unknown or duplicate statement mapping: {key}")
+            expected.remove(key)
+            labels: dict[str, list[str]] = {}
+            for layout, parent in zip("NBIV", parents, strict=True):
+                if not parent:
+                    continue
+                label = parent
+                if parent != "Top level" and not parent.startswith("Section / "):
+                    if parent not in FINANCIAL_FIELDS[statement] or parent == name:
+                        raise ValueError(f"Invalid parent for {name}: {parent}")
+                    label = f"`{parent}`"
+                labels.setdefault(label, []).append(layout)
+            if bool(labels) != (statement != "valuation"):
+                raise ValueError(f"Check statement layouts for {name}")
+            groups[name] = " • ".join(
+                f"{parent} ({', '.join(layouts)})" for parent, layouts in labels.items()
+            )
+    if expected:
+        raise ValueError(f"Missing statement mappings: {sorted(expected)}")
+    return groups
+
+
 def on_files(files, config):
     if config.extra.get("archive"):
         return
@@ -332,22 +370,34 @@ def on_files(files, config):
         navigation.append({group: pages})
         index.extend([f"## {group}", "\n".join(links)])
     add("api.md", "\n\n".join(index))
+    groups = statement_groups(config.docs_dir)
     metrics = [
         "# Financial metric names",
+        f"The catalog contains {len(groups):,} metric names and Yahoo IDs. "
+        "[Download the catalog with statement groups (CSV)](statement-groups.csv).",
         "Pass a metric name to `metrics` without a period prefix. "
         "Yahoo IDs identify the underlying series. Availability varies by instrument. "
-        "See [financial statements](../guide/financials.md).",
+        "See [financial statements](../guide/financials.md) or "
+        "[match metrics to company filings](../guide/filings.md).",
+        "**Shown under** gives the immediate parent in Yahoo's statement layout. "
+        "The letters in parentheses identify the layouts where that placement occurs. "
+        "Top level means no parent. Section means a heading without its own metric. "
+        "Valuation measures sit outside the statements. "
+        "A group can include overlapping or alternative rows. "
+        "[Find your layout](../guide/filings.md#find-a-metrics-group).",
     ]
     for statement, fields in FINANCIAL_FIELDS.items():
         metrics.extend(
             [
                 f"## {statement}",
+                f"{len(fields)} metrics. "
                 "Allowed frequencies include "
                 + choices(frequencies(next(iter(fields))))
                 + ".",
-                "| Metric | Yahoo ID |\n| --- | --- |\n"
+                "| Metric | Yahoo ID | Shown under |\n| --- | --- | --- |\n"
                 + "\n".join(
-                    f"| `{key}` | `{value}` |" for key, value in sorted(fields.items())
+                    f"| `{key}` | `{value}` | {groups[key] or 'Outside statements'} |"
+                    for key, value in sorted(fields.items())
                 ),
             ]
         )
