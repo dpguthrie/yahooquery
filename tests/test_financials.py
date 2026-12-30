@@ -185,6 +185,7 @@ def test_statement_coverage_and_latest_quarter(session):
         ["A B"],
         dict(
             metrics=["TotalRevenue", "BasicEPS", "TotalAssets"],
+            end="2026-10-01",
             frequency="quarterly",
             trailing=True,
         ),
