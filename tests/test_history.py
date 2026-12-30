@@ -7,6 +7,7 @@ from yahooquery import Client, ResponseError
 from yahooquery.history import WEEK, chart_rows, windows
 
 from .conftest import chart, envelope, reply
+from .test_parity import compare
 
 
 def test_explicit_dates(client, session):
@@ -253,3 +254,84 @@ def test_aggregate_action_matches_bar_key(client, session, interval):
     row = client.history("AAPL", interval=interval).to_records()[0]
     assert row["dividends"] == 1
     assert int(row["timestamp"].timestamp()) == 1675573200
+
+
+@pytest.mark.parametrize(("day", "expected"), [(1, [1]), (2, [2]), (3, [])])
+def test_adjacent_days_and_empty_range(session, day, expected):
+    data = chart([0, 86400, 259200], close=[1, 2, 4])
+    data["meta"]["exchangeTimezoneName"] = "UTC"
+    data["events"] = {"dividends": {"0": {"amount": 1}, "86400": {"amount": 2}}}
+    options = dict(start=date(1970, 1, day), end=f"1970-01-0{day + 1}")
+    result = compare(session, "history", ["A"], options, [envelope("chart", [data])])
+    assert [r["close"] for r in result.to_records()] == expected
+    assert [r["A"] for r in result.prices().data] == expected
+    assert [r["amount"] for r in result.actions().data["A"]] == expected
+    assert result.metadata["A"] == [data["meta"]]
+    session.reset_mock()
+    payouts = compare(session, "dividends", ["A"], options, [envelope("chart", [data])])
+    assert [r["dividends"] for r in payouts.data["A"]] == expected
+
+
+def test_daily_dates_and_explicit_instants(client, session):
+    # Local midnights in London move one hour earlier in UTC after the DST change.
+    stamps = ["2025-03-30T00:00Z", "2025-03-30T23:00Z", "2025-03-31T23:00Z"]
+    times = [int(datetime.fromisoformat(t).timestamp()) for t in stamps]
+    data = chart(times, close=[1, 2, 3])
+    data["meta"]["exchangeTimezoneName"] = "Europe/London"
+    session.request.return_value = envelope("chart", [data])
+    days = client.history("A", start="2025-03-30", end=date(2025, 3, 31))
+    assert [r["close"] for r in days.data["A"]] == [1]
+    instants = client.history("A", start=times[0], end="2025-03-31T01:00:00+01:00")
+    assert [r["close"] for r in instants.data["A"]] == [1, 2]
+    assert session.request.call_count == 2
+
+
+def test_intraday_snapshot_and_zero_volume(session):
+    data = chart([0, 60, 120, 86400], close=[1, 2, 3, 4], volume=[1, 0, 1, 0])
+    result = compare(
+        session,
+        "history",
+        ["A"],
+        dict(start=60, end=120, interval="1h"),
+        [envelope("chart", [data])],
+    )
+    assert [r["close"] for r in result.data["A"]] == [2]
+
+
+def test_minute_bounds_apply_across_windows(session):
+    first = chart([WEEK, WEEK + 120], close=[1, 2])
+    last = chart([WEEK + 60, WEEK + 120], close=[3, 4])
+    result = compare(
+        session,
+        "history",
+        ["A"],
+        dict(start=0, end=WEEK + 120, interval="1m"),
+        [envelope("chart", [c]) for c in (first, last)],
+    )
+    assert [r["close"] for r in result.data["A"]] == [1, 3]
+
+
+def test_partial_week_filters_actions_by_event_time(client, session):
+    data = chart([-WEEK, 0, WEEK], close=[0, 1, 2])
+    data["events"] = {
+        "dividends": {"0": {"date": 100, "amount": 1}},
+        "splits": {"0": {"date": 200, "numerator": 2, "denominator": 1}},
+    }
+    session.request.return_value = envelope("chart", [data])
+    result = client.history("A", start=100, end=200, interval="1wk")
+    (bar,) = result.data["A"]
+    assert bar["dividends"] == 1 and "splits" not in bar
+    assert [r["event"] for r in result.actions().data["A"]] == ["dividends"]
+
+
+@pytest.mark.parametrize("interval", ["1mo", "3mo"])
+def test_partial_month_across_new_year(client, session, interval):
+    labels = ["2024-09-01", "2024-12-01", "2025-03-01"]
+    times = [int(datetime.fromisoformat(t + "T00:00Z").timestamp()) for t in labels]
+    data = chart(times, close=[1, 2, 3])
+    data["meta"]["exchangeTimezoneName"] = "UTC"
+    session.request.return_value = envelope("chart", [data])
+    result = client.history(
+        "A", start="2025-01-01", end="2025-03-01", interval=interval
+    )
+    assert [r["close"] for r in result.data["A"]] == ([2] if interval == "3mo" else [])

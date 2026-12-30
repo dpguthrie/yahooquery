@@ -1,4 +1,4 @@
-# yahooquery 3.4.0
+# yahooquery 3.4.1
 
 Version 3 changes the public API. See the [migration guide](https://dpguthrie.github.io/yahooquery/3.4/guide/migration/) before upgrading from 2.x.
 
@@ -129,7 +129,7 @@ In a notebook with a running event loop, use `await main()` in place of `asyncio
 With [uv](https://docs.astral.sh/uv/) installed, configure your MCP host to run this command over stdio.
 
 ```sh
-uvx --from 'yahooquery[mcp]==3.4.0' yahooquery-mcp
+uvx --from 'yahooquery[mcp]==3.4.1' yahooquery-mcp
 ```
 
 Alternatively, install `python -m pip install 'yahooquery[mcp]'` and launch `python -m yahooquery.mcp`. The server waits for a host on stdin. Lookups and data requests send inputs to Yahoo Finance. See the [host configuration and tool reference](https://dpguthrie.github.io/yahooquery/3.4/guide/mcp/).

@@ -1,5 +1,12 @@
 # Release Notes
 
+3.4.1
+-----
+
+- Exclude bars at or after the requested end, including current prices appended to historical data.
+- Filter daily and longer bars by exchange date when you supply dates without times. Intraday dates and naive datetimes use UTC.
+- Filter corporate actions by their reported time when available, including actions in partial weeks and months.
+
 3.4.0
 -----
 

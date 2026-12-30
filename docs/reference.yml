@@ -74,6 +74,8 @@ groups:
       - |
         Each symbol maps to a list of bars in timestamp order. A daily bar can include open, high, low, close, volume, adjclose and selected events. Intraday bars can share a local date. Use symbol and UTC timestamp as the key.
 
+        The start is inclusive and the end is exclusive. A partial multi-day bar can have a label before the start. Events are filtered by their reported time or, if missing, their bar key.
+
         Read result.metadata[symbol] for the list of chart metadata dictionaries in request order. Use result.actions() for separate events and result.prices() for a wide price table.
 
         Illustrative record from `result.to_records()`, with some fields omitted.

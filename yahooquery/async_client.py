@@ -59,6 +59,7 @@ from .history import (
     Chart,
     Events,
     HistoryResult,
+    chart_limits,
     select_events,
     windows,
 )
@@ -377,16 +378,18 @@ class AsyncClient:
     ) -> HistoryResult:
         """Fetch OHLCV bars with UTC timestamps and exchange-local dates.
 
-        Bounds override period. End is exclusive and naive dates use UTC.
+        Bounds override period. End is exclusive. Date-only bounds use exchange
+        dates for daily and longer bars. Intraday dates and naive times use UTC.
         Select dividends, splits or capitalGains. Pass events=None for prices only.
         Call with_trade_dates() on the result for intraday session labels.
         """
         selected = select_events(events)
         ranges = list(windows(period, interval, start, end))
+        limits = chart_limits(ranges, interval, start, end)
 
         async def fetch(symbol: str) -> Chart:
             return await async_endpoints.history(
-                self._http, symbol, ranges, interval, prepost, adjust, selected
+                self._http, symbol, ranges, interval, prepost, adjust, selected, limits
             )
 
         schema = BAR_SCHEMA.copy()

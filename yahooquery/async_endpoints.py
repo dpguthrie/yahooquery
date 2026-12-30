@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import datetime
+from datetime import date, datetime
 
 from .async_transport import AsyncTransport
 from .constants import SCREENERS
@@ -86,6 +86,7 @@ async def history(
     prepost: bool,
     adjust: bool,
     events: tuple[str, ...],
+    limits: tuple[date, date] | None,
 ) -> Chart:
     bars: dict[datetime, dict] = {}
     metadata: list[dict] = []
@@ -112,7 +113,12 @@ async def history(
         merge_bars(
             bars,
             chart_rows(
-                chart, interval=interval, adjust=adjust, events=events, actions=actions
+                chart,
+                interval=interval,
+                adjust=adjust,
+                events=events,
+                actions=actions,
+                limits=limits,
             ),
         )
     return Chart([bars[t] for t in sorted(bars)], metadata, list(actions.values()))
