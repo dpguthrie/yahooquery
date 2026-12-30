@@ -26,7 +26,9 @@ def test_quick_start(monkeypatch, session, capsys):
 
     session.request.side_effect = respond
     page = DOCS / "index.md"
-    code = page.read_text().split("```python\n", 1)[1].split("```", 1)[0]
+    code = (
+        page.read_text(encoding="utf-8").split("```python\n", 1)[1].split("```", 1)[0]
+    )
     exec(compile(code, str(page), "exec"), {})
     output = capsys.readouterr().out
     assert "MSFT" in output
@@ -37,7 +39,9 @@ def test_task_examples_bind_to_client():
     for page in DOCS.rglob("*.md"):
         if page.name == "release_notes.md":
             continue
-        for code in re.findall(r"^```python\n(.*?)^```", page.read_text(), re.M | re.S):
+        for code in re.findall(
+            r"^```python\n(.*?)^```", page.read_text(encoding="utf-8"), re.M | re.S
+        ):
             for call in ast.walk(ast.parse(code, filename=str(page))):
                 if not isinstance(call, ast.Call) or not isinstance(
                     call.func, ast.Attribute
@@ -56,7 +60,7 @@ def bind_client_call(call):
 
 
 def test_documented_replacement_signatures():
-    calls = re.findall(r"`(c\.[a-z_]+\([^)`]*\))", GUIDE.read_text())
+    calls = re.findall(r"`(c\.[a-z_]+\([^)`]*\))", GUIDE.read_text(encoding="utf-8"))
     assert len(calls) >= 30
     for expression in calls:
         call = ast.parse(expression, mode="eval").body
@@ -75,7 +79,9 @@ def test_migration_example(monkeypatch, session):
         return reply(text="test")
 
     session.request.side_effect = respond
-    source = GUIDE.read_text().split("```python\n", 1)[1].split("```", 1)[0]
+    source = (
+        GUIDE.read_text(encoding="utf-8").split("```python\n", 1)[1].split("```", 1)[0]
+    )
     namespace = {}
     exec(compile(source, str(GUIDE), "exec"), namespace)
     assert list(namespace["df"]["symbol"]) == ["AAPL", "MSFT"]
