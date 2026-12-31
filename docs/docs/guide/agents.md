@@ -9,14 +9,14 @@ guessing method names or argument values.
 | Resource | Use it for |
 | --- | --- |
 | [Versioned Markdown index](https://dpguthrie.github.io/yahooquery/llms.txt) | Choose the documentation for the installed package |
-| [3.8 index](https://dpguthrie.github.io/yahooquery/3.8/llms.txt) | Find a guide, workflow or API entry |
-| [Full 3.8 Markdown](https://dpguthrie.github.io/yahooquery/3.8/llms-full.txt) | Read the current guides and all reference methods together |
+| [3.9 index](https://dpguthrie.github.io/yahooquery/3.9/llms.txt) | Find a guide, workflow or API entry |
+| [Full 3.9 Markdown](https://dpguthrie.github.io/yahooquery/3.9/llms-full.txt) | Read the current guides and all reference methods together |
 | [API reference](../api.md) | Exact names, signatures, defaults, types and result shapes |
-| [MCP tool reference](mcp.md#choose-a-tool) | The six default tools, argument schemas and output semantics |
+| [MCP tool reference](mcp.md#choose-a-tool) | The default tools, argument schemas and output semantics |
 
 Every page in the versioned documentation navigation is available as Markdown by selecting **View Markdown** on the current site or using
 its equivalent `.md` URL (for example,
-[history.md](https://dpguthrie.github.io/yahooquery/3.8/guide/history.md)).
+[history.md](https://dpguthrie.github.io/yahooquery/3.9/guide/history.md)).
 Use the version that matches the installed package rather than mixing the old
 2.x classes with the current API.
 
@@ -40,6 +40,10 @@ select the correct method, period, units, timestamp and output shape.
 - To compare performance, use [historical prices](history.md). Keep adjusted
   and unadjusted closes distinct and align dates/currencies.
 - To compare statements, [select a metric](financials.md) and [match it to the filing](filings.md).
+  Use `yq.metric_info` or [get_financial_metric](mcp.md#get_financial_metric)
+  to check units and parents. Look up the layout for each symbol with
+  [financial_templates](../api/financial_templates.md) or
+  [get_financial_templates](mcp.md#get_financial_templates) before reading children.
   Keep the Yahoo ID, period, currency, scale, sign and value field with the amount.
   Distinguish a company disclosure from a grouping inferred from its notes.
 - For research or calendars, distinguish publication, event and retrieval

@@ -45,6 +45,7 @@ from .discovery import (
     screen_query,
 )
 from .events import EventHooks
+from .fields import TemplateInfo
 from .financials import (
     FinancialResult,
     Frequency,
@@ -447,6 +448,14 @@ class Client:
             symbols,
             lambda symbol: endpoints.shares(self._http, symbol, period),
             schema={"observation": int, "timestamp": datetime, "shares_out": int},
+        )
+
+    def financial_templates(self, symbols: Names) -> Result[dict[str, TemplateInfo]]:
+        """Get Yahoo's display layout per symbol. Other metrics may be available."""
+        return self._collect(
+            symbols,
+            partial(endpoints.financial_template, self._http),
+            schema={"template": str, "description": str},
         )
 
     def financials(

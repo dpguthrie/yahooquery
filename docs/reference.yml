@@ -107,6 +107,14 @@ groups:
       - Release client-owned connections and finish synchronous worker shutdown.
       - Returns None. Repeated close calls are safe. Later requests on this client raise `yq.SessionError`. Injected sessions remain open.
   Statements and events:
+    financial_templates:
+      - Get the financial statement layout Yahoo assigns to each symbol.
+      - >-
+        Each symbol maps to a `template` code and a `description`.
+        Codes are `N` (Normal), `B` (Bank), `I` (Insurance company) and `V` (Investment company).
+        Missing or unknown codes appear in `errors`. Use the code with
+        [local metric discovery](../guide/discovery.md#inspect-a-financial-metric).
+        The layout describes presentation. Yahoo can supply additional metrics.
     financials:
       - Fetch one statement, all statements or a custom set of financial metrics.
       - &statement Each symbol maps to observations with metric, asOfDate, periodType and available currency, reportedValue and restatedValue fields. FinancialResult.unsupported lists excluded explicit series and .missing lists unreturned series per successful symbol. Use layout="wide" during conversion for metric columns. See [financial layouts](../guide/financials.md).

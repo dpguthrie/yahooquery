@@ -21,6 +21,8 @@ TOOLS = {
     "get_price_history",
     "get_financials",
     "search_financial_metrics",
+    "get_financial_metric",
+    "get_financial_templates",
     "screen_instruments",
 }
 
@@ -55,7 +57,7 @@ async def test_discovery_and_rejections(finance):
     for tool in tools:
         assert tool.annotations.read_only_hint
         assert tool.annotations.open_world_hint == (
-            tool.name != "search_financial_metrics"
+            tool.name not in {"search_financial_metrics", "get_financial_metric"}
         )
         assert not tool.annotations.destructive_hint
         assert tool.input_schema["additionalProperties"] is False
@@ -69,6 +71,10 @@ async def test_discovery_and_rejections(finance):
         ("get_price_history", {"symbols": ["A"] * 4}),
         ("get_financials", {"symbols": ["A"], "metrics": []}),
         ("search_financial_metrics", {"query": " "}),
+        ("search_financial_metrics", {"query": "assets", "template": "X"}),
+        ("get_financial_metric", {"metric": " "}),
+        ("get_financial_templates", {"symbols": []}),
+        ("get_financial_templates", {"symbols": ["A"] * 4}),
         ("search_financial_metrics", {"query": "assets", "statement": "unknown"}),
         ("lookup_instruments", {"query": " ", "limit": 1000}),
         ("screen_instruments", {"regions": ["us"], "min_price": -1}),
@@ -79,6 +85,27 @@ async def test_discovery_and_rejections(finance):
         assert response.is_error
         assert "secret" not in response.content[0].text
     assert not client.method_calls
+
+
+async def test_financial_templates(finance):
+    host, client = finance
+    client.financial_templates.return_value = yq.Result(
+        {"JPM": {"template": "B", "description": "Bank"}},
+        {"OTHER": yq.ResponseError("private")},
+        "symbol",
+    )
+    page = await call(host, "get_financial_templates", symbols=["JPM", "OTHER"])
+    client.financial_templates.assert_awaited_once_with(["JPM", "OTHER"])
+    assert page["data"] == [{"symbol": "JPM", "template": "B", "description": "Bank"}]
+    assert page["meta"]["source"] == "Yahoo Finance"
+    assert "OTHER" in page["errors"] and "private" not in str(page)
+    matches = await call(
+        host,
+        "search_financial_metrics",
+        query="EQFK8",
+        template=page["data"][0]["template"],
+    )
+    assert matches["data"][0]["metric"] == "NetInterestIncome"
 
 
 async def test_local_metric_search(finance):
@@ -99,6 +126,29 @@ async def test_local_metric_search(finance):
     assert second["data"] != page["data"]
     assert second["meta"]["next_offset"] is None
     assert not (await call(host, tool, query="EQT07", statement="cash_flow"))["data"]
+    assert not client.method_calls
+
+
+async def test_local_metric_details(finance):
+    host, client = finance
+    search = "search_financial_metrics"
+    details = "get_financial_metric"
+    assert not (await call(host, search, query="EQFK8", template="N"))["data"]
+    page = await call(host, search, query="EQFK8", template="B")
+    assert page["data"][0]["metric"] == "NetInterestIncome"
+    result = await call(host, details, metric="eqyzu")
+    assert result["meta"]["source"] == "yahooquery"
+    (row,) = result["data"]
+    assert row["metric"] == "TotalAssets"
+    assert row["yahooId"] == "EQYZU"
+    assert row["parents"]["N"] is None
+    assert row["children"]["N"] == ["TotalCurrentAssets", "TotalNonCurrentAssets"]
+    assert "CashAndCashEquivalents" in row["children"]["B"]
+    assert row["unit"] == "currency"
+    alias = await call(host, details, metric="OperatingCashFlow")
+    assert alias["data"][0]["aliases"] == ["OperatingCashFlow"]
+    unknown = await host.call_tool(details, {"metric": "assets"})
+    assert unknown.is_error and "search_financial_metrics" in unknown.content[0].text
     assert not client.method_calls
 
 

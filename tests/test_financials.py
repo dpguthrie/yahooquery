@@ -212,3 +212,34 @@ def test_monthly_and_failed_symbol_coverage(client, session):
     assert session.request.call_args.kwargs["params"]["type"] == "EQIBT_1M"
     assert r.unsupported == ["monthlyNetIncomeAfterNonControllingMinorityInterests"]
     assert r.missing == {} and r.errors["A"].status == 404
+
+
+def test_financial_template_errors_keep_successes(client, session):
+    session.request.side_effect = [
+        reply(text="token"),
+        envelope("quoteSummary", [{"financialsTemplate": {"code": "B"}}]),
+        envelope("quoteSummary", [{}]),
+        envelope("quoteSummary", [{"financialsTemplate": None}]),
+        envelope(
+            "quoteSummary", [{"financialsTemplate": {"codeV2": "X", "code": "N"}}]
+        ),
+        envelope("quoteSummary", [{"financialsTemplate": {"code": []}}]),
+    ]
+    result = client.financial_templates("A B C D E")
+    assert result.data == {"A": {"template": "B", "description": "Bank"}}
+    assert list(result.errors) == ["B", "C", "D", "E"]
+    assert all(isinstance(error, ResponseError) for error in result.errors.values())
+    assert result.to_records(allow_partial=True)[0]["symbol"] == "A"
+
+
+def test_layout_does_not_limit_statement_coverage(client, session):
+    # Yahoo can return investment-company rows even when the layout code is B.
+    session.request.side_effect = [
+        reply(text="token"),
+        envelope("quoteSummary", [{"financialsTemplate": {"code": "B"}}]),
+        envelope("timeseries", [series("EQ77G_12M", point(10))]),
+    ]
+    assert client.financial_templates("A").data["A"]["template"] == "B"
+    result = client.income_statement("A")
+    assert result.to_records()[0]["metric"] == "annualAccountingFees"
+    assert "EQ77G_12M" in session.request.call_args.kwargs["params"]["type"].split(",")

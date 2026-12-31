@@ -1,5 +1,13 @@
 # Release Notes
 
+3.9.0
+-----
+
+- Look up Yahoo's [statement layout for each symbol](api/financial_templates.md) with `Client` or `AsyncClient`.
+- [Explore financial metrics offline](guide/discovery.md#inspect-a-financial-metric). Filter `financial_metrics()` by template, inspect units, aliases and frequencies with `metric_info()`, and navigate groups with `metric_parents()` and `metric_children()`.
+- Use [MCP financial discovery](guide/mcp.md#get_financial_templates) to find a symbol's template, search by layout and inspect a metric before fetching values.
+- Statement requests retain full coverage by default. Yahoo can return [metrics outside a symbol's layout](guide/filings.md#check-the-layout-for-a-symbol).
+
 3.8.1
 -----
 

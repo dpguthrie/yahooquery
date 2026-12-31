@@ -94,6 +94,7 @@ The [quickstart](quickstart.md) explains the result and how to handle incomplete
 | [Explore derivatives](guide/derivatives.md) | Inspect futures chains and option contracts |
 | [Screen investments](guide/screening.md) | Use predefined screens and custom filters |
 | [Compare historical prices](guide/history.md) | Select intervals and dates, corporate actions, adjusted prices and diagnostics |
+| [Explore financial metrics](guide/discovery.md#inspect-a-financial-metric) | Check a metric's unit, reporting periods and position in a statement |
 | [Compare financial statements](guide/financials.md) | Select metrics and periods, check coverage, preserve reporting basis |
 | [Configure and observe a client](guide/configuration.md) | Reuse sessions, pace requests, handle retries and [measure HTTP attempts](guide/observability.md) |
 | [Stream price updates](guide/streaming.md) | Subscribe to available WebSocket price updates |
@@ -101,7 +102,7 @@ The [quickstart](quickstart.md) explains the result and how to handle incomplete
 
 ## Markdown for agents
 
-Guide an agent to the [versioned Markdown index](https://dpguthrie.github.io/yahooquery/3.8/llms.txt), the [combined documentation](https://dpguthrie.github.io/yahooquery/3.8/llms-full.txt), or the [agent integration guide](guide/agents.md). Use **View Markdown** on a current page to open its text directly. Every published documentation page in the navigation has a Markdown counterpart.
+Guide an agent to the [versioned Markdown index](https://dpguthrie.github.io/yahooquery/3.9/llms.txt), the [combined documentation](https://dpguthrie.github.io/yahooquery/3.9/llms-full.txt), or the [agent integration guide](guide/agents.md). Use **View Markdown** on a current page to open its text directly. Every published documentation page in the navigation has a Markdown counterpart.
 
 ## Existing users
 
