@@ -57,7 +57,7 @@ You can inspect the installed package without creating a client or sending any r
 import yahooquery as yq
 
 print(yq.financial_metrics("income_statement", query="total revenue"))
-print(yq.screener_fields()["intradayprice"])
+print(yq.screen_fields(query="trailing pe"))
 print([name for name in yq.predefined_screeners() if "etf" in name])
 print(yq.summary_modules())
 print(yq.quote_fields())
@@ -70,8 +70,10 @@ print(yq.quote_fields())
 | `yq.metric_parents(metric)` | Dictionary of template codes to parent names or `None` | Find the immediate parent in each applicable layout. |
 | `yq.metric_children(metric, *, template)` | Dictionary of direct child names to Yahoo IDs | Pick one layout. An empty dictionary means there are no direct children in that layout. |
 | `yq.predefined_screeners()` | Dictionary of screen names to titles | Pass names to `screeners()`. |
+| `yq.screen_fields()` | List of field descriptions including units and filters | Find [typed fields](../api/screen-fields.md) by keyword and category. |
+| `yq.screen_values("sector")` | Known values and labels | Discover [choices](screening.md#discover-fields-and-choices-offline). |
 | `yq.screener_schema(asset_type="equity")` | Dictionary of fields with `kind`, `unit` and `operators` | Choose `equity`, `etf` or `mutualfund`. |
-| `yq.screener_fields(asset_type="equity")` | Dictionary of fields to tuples of operators | Build [custom predicates](#build-a-custom-screen) for `screen()`. |
+| `yq.screener_fields(asset_type="equity")` | Dictionary of fields to tuples of operators | Build [tuple predicates](screening.md#tuple-criteria) for `screen()`. |
 | `yq.summary_modules()` | Tuple of known module names | Pass one or more to `summary()`. |
 | `yq.quote_fields()` | Tuple of core field names | Check individual `quotes()` rows for available fields. Yahoo may omit fields or add others. |
 

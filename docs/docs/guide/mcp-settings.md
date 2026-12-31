@@ -20,10 +20,10 @@ the host.
 | --- | --- |
 | `core` | `lookup_instruments`, `get_quotes`, `get_price_history` |
 | `financials` | `get_financial_templates`, `search_financial_metrics`, `get_financial_metric`, `get_financials` |
-| `screening` | `screen_instruments` |
+| `screening` | `screen_instruments`, `get_screen_fields`, `get_screen_values` |
 | `research` | `get_company_profile`, `get_key_statistics`, `get_earnings_history`, `get_analyst_estimates`, `get_sec_filings`, `get_news`, `get_calendar` |
 | `markets` | `get_market_summary`, `get_related_symbols`, `get_corporate_actions` |
-| `discovery` | `search_fields`, `get_field`, `search_screeners`, `get_screen_fields` |
+| `discovery` | `search_fields`, `get_field`, `search_screeners`, `get_screen_fields`, `get_screen_values` |
 | `ownership` | `get_ownership`, `get_insider_transactions` |
 | `funds` | `get_fund_profile`, `get_fund_holdings` |
 | `derivatives` | `get_option_expirations`, `get_options`, `get_futures_chain` |
@@ -62,7 +62,7 @@ Enable files when the server and agent share a filesystem and the agent can run 
   "mcpServers": {
     "yahooquery": {
       "command": "uvx",
-      "args": ["--from", "yahooquery[mcp]==3.11.0", "yahooquery-mcp"],
+      "args": ["--from", "yahooquery[mcp]==3.12.0", "yahooquery-mcp"],
       "env": {
         "YAHOOQUERY_MCP_LOCAL_RESULTS": "true"
       }

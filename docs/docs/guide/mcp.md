@@ -24,7 +24,7 @@ If your host accepts an `mcpServers` configuration and [uv](https://docs.astral.
   "mcpServers": {
     "yahooquery": {
       "command": "uvx",
-      "args": ["--from", "yahooquery[mcp]==3.11.0", "yahooquery-mcp"],
+      "args": ["--from", "yahooquery[mcp]==3.12.0", "yahooquery-mcp"],
       "env": {
         "YAHOOQUERY_MAX_REQUESTS_PER_SECOND": "2"
       }
@@ -38,7 +38,7 @@ If the host cannot find `uvx`, use its absolute path. The first launch may take 
 ## Launch with an existing Python environment
 
 ```sh
-python -m pip install 'yahooquery[mcp]==3.11.0'
+python -m pip install 'yahooquery[mcp]==3.12.0'
 python -m yahooquery.mcp
 ```
 
@@ -193,7 +193,64 @@ that Yahoo supplies a `reportedValue` for that company and period.
 
 Optional `start` and exclusive `end` use the same input formats as history and default to 1942-01-01 and now. `trailing=true` adds trailing observations when supported (default `false`). `fields` selects `reportedValue`, `restatedValue` or both (default). Include at least one. The server keeps `symbol`, `metric`, `asOfDate`, `periodType` and `currencyCode`.
 
+### get_screen_fields
+
+Available by default and in `screening` and `discovery`. Search the offline
+catalog before composing a screen. Choose `asset_type` (`equity` by default,
+`etf` or `mutualfund`). Optional `query` matches keywords and aliases.
+Optional `category` is exact. Use `limit` and `offset` for paging.
+`include_unavailable` defaults to false. Setting it to true adds premium
+and unverified entries for discovery only. Set `legacy` to true alone with
+asset type and paging to list the positional `criteria` fields.
+
+```json
+{"asset_type":"equity","query":"revenue growth"}
+```
+
+Read `field`, `kind`, `unit`, `period`, `operators`, `sortable`, `category`,
+`availability` and `example`. Copy the example object into `filters` and
+adjust its value. Empty operators mean no filtering. See the
+[complete field catalog](../api/screen-fields.md).
+
+### get_screen_values
+
+Look up known choices for a categorical `field` offline. Optional `asset_type`
+uses the same choices as field discovery. Pass `sector` for industry or
+`region` for exchange (default US). Use `query` for a case-insensitive
+substring match on value or label. Page with `limit` and `offset`.
+Use `value` in a condition. `label` is for display. Lists can be incomplete.
+
+```json
+{"field":"industry","sector":"Technology","query":"semiconductor"}
+```
+
 ### screen_instruments
+
+Use `filters` for structured conditions. This example finds US technology
+listings with one-year revenue growth above 15% and trailing P/E below 25.
+
+```json
+{
+  "asset_type": "equity",
+  "filters": [
+    {"field":"region","op":"eq","value":"us"},
+    {"field":"sector","op":"eq","value":"Technology"},
+    {"field":"revenue_growth_1y_pct","op":"gt","value":15},
+    {"field":"trailing_pe","op":"lt","value":25}
+  ],
+  "select":["name","currency"],
+  "sort_by":"revenue_growth_1y_pct",
+  "limit":10
+}
+```
+
+- Combine filters with implicit AND. Use `{"any":[...]}` or `{"all":[...]}` for groups of at least two. Use the [operator table](screening.md#combine-conditions) and check the field's operators. Values for `between` and `in` are arrays. A percent value of 15 means 15%. Use at most 50 clauses including groups and five levels.
+- Use `select` for up to 50 extra public columns. A sortable field name goes in `sort_by`, which defaults to ticker. `descending` defaults to true. Omit `fields`, flat arguments, `saved` and `criteria` when using `filters`.
+- Read `symbol`, `rank`, `values`, `verified` and `unverified` on each row. The latter lists fields that prevented verification. Use verified symbols for subsequent `get_financials` or `get_price_history` calls. Check downstream coverage independently.
+- `meta.provider_total` counts matches before verification when available. Follow local cursors before advancing `offset` with `meta.next_offset`. Check `meta.warning`. For invalid filters read the error text as JSON for corrections such as `suggestions`, `operators` or `example` when available.
+
+**Flat filters and positional criteria**
+
 
 Find instruments in one or more regions. Optional price bounds are inclusive and apply in each listing's currency.
 
@@ -203,7 +260,7 @@ Find instruments in one or more regions. Optional price bounds are inclusive and
 
 | Argument | Accepted values | Default |
 | --- | --- | --- |
-| `regions` | Array of 1–5 lowercase two-letter codes. A match in any region qualifies. | Required unless using `criteria` or `saved` |
+| `regions` | Array of 1–5 lowercase two-letter codes. A match in any region qualifies. | Required unless using `filters`, `criteria` or `saved` |
 | `asset_type` | `equity`, `etf`, `mutualfund` | `equity` |
 | `min_price`, `max_price` | Nonnegative numbers with minimum no higher than maximum | No bounds |
 | `exchange`, `sector`, `industry` | Equity only. Use an uppercase exchange code or exact Yahoo sector or industry name. | No filter |
@@ -246,7 +303,7 @@ common delivery and telemetry options can accompany it. Yahoo sets the order.
 
 [Choose toolsets](mcp-settings.md#choose-tools) and restart the host. Set
 `YAHOOQUERY_MCP_TOOLSETS=all` to use every section below. The standard
-configuration keeps the original nine tools, including the page reader.
+configuration includes eleven tools, including the page reader.
 
 Where listed, `symbols` is a required array of 1–20 tickers unless specified
 otherwise. Split larger lists at the advertised `maxItems`. Optional `fields`
@@ -284,12 +341,6 @@ In `discovery`, find offline `name` and `title` pairs for saved screens.
 Optional `query` matches either by case-insensitive substring (1–100
 characters). Omit it to list all. Use `limit` and `offset` to browse.
 A name in this catalog does not guarantee current Yahoo coverage.
-
-### get_screen_fields
-
-In `discovery`, inspect offline filters by `asset_type` (`equity` by default,
-`etf` or `mutualfund`). Optional `limit` and `offset` page through `field`,
-`kind`, `unit` and `operators`. Use these in `screen_instruments.criteria`.
 
 ### get_company_profile
 

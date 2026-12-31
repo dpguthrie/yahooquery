@@ -96,3 +96,16 @@ against the linked filing separately from the display groups.
 The build produces one Pages artifact. Material reads `versions.json` to switch between minor releases. Each version has its own search, sitemap, Markdown and agent index. Keep a full Git history and release tags in CI. For 3.x and later, the build uses the last stable `vMAJOR.MINOR.PATCH` tag on this branch for each older minor release. An isolated Python process loads the tagged package and its documentation hooks. The 2.x archive uses saved output from `v2.4.1` without executing the notebook. Unversioned Ticker links keep their heading fragments.
 
 The site root and `latest/` open the current minor release. The Docs workflow builds on pushes to `main` and after Publish succeeds. Pages deployment waits for the package version’s tag on `main`. Verify that the GitHub tag, wheel and PyPI versions agree and test installation in a fresh environment.
+
+## Maintain custom screens
+
+Edit `yahooquery/screen_fields.csv` and run `make sync-screens` to update the
+typed attributes. The docs and MCP discovery read the same catalog. Keep
+`provider_sortable` separate from the verified `sortable` flag. Test opposing
+thresholds and inspect returned values, ordering and empty results before
+enabling a filter. Review the existing scheduled live checks for changed
+metadata. The employee count has a different record key from the advertised
+column. Use synthetic provider fixtures in pull requests.
+
+Run the focused public checks with
+`YAHOOQUERY_LIVE=1 uv run --all-extras pytest tests/test_live.py -k screen`.

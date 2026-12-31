@@ -39,10 +39,11 @@ jobs:
           version: "0.14.0"
           python-version: ${{ matrix.python }}
       - run: uv sync --locked ${{ matrix.extras }}
-      - name: Check generated synchronous client
+      - name: Check generated client and screening fields
         if: matrix.python == '3.12'
         run: |
           uv run --no-sync python tools/generate_client.py
+          uv run --no-sync python tools/generate_screens.py
           git diff --exit-code -- yahooquery
       - run: uv run --no-sync pytest -W error --cov=yahooquery --cov-report=xml
       - if: matrix.python == '3.12'

@@ -223,7 +223,7 @@ async def test_discover_and_run_saved_screen(research):
     host, client = research
     result = await query(host, "search_screeners", query="Most Actives")
     assert any(row["name"] == "most_actives" for row in result["data"])
-    operators = await query(host, "get_screen_fields")
+    operators = await query(host, "get_screen_fields", legacy=True)
     assert any(
         row["field"] == "dayvolume" and row["operators"] == ["gt"]
         for row in operators["data"]

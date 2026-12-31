@@ -1,6 +1,14 @@
 Change Log
 ==========
 
+3.12.0
+------
+
+- Screen equities, ETFs and mutual funds with typed expressions on both clients.
+- Search fields, units and known choices offline. Inspect reusable screens before fetching.
+- Select columns and inspect ranked matches, verified symbols and pagination with ScreenResult.
+- Use structured MCP filters and offline discovery in the default toolset. Pass legacy=true to get_screen_fields for positional criteria.
+
 3.11.0
 ------
 

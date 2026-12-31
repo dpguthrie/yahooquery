@@ -1,3 +1,5 @@
+import json
+
 import pytest
 
 from yahooquery import ResponseError
@@ -139,7 +141,7 @@ def test_economic_calendar(session):
         [reply(text="test"), envelope("finance", [page])],
     )
     assert [row["after_release_actual"] for row in r.data] == ["0%", None]
-    body = session.request.call_args.kwargs["json"]
+    body = json.loads(session.request.call_args.kwargs["data"])
     assert body["entityIdType"] == "economic_event"
     assert body["query"]["operands"] == [
         {"operator": "gte", "operands": ["startdatetime", "2025-01-01"]},

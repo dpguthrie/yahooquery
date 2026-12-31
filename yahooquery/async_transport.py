@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 from dataclasses import replace
 from http import HTTPStatus
@@ -173,12 +174,21 @@ class AsyncTransport:
             query["crumb"] = await self._authenticate()
         method = "POST" if payload is not None else "GET"
         url = host + path
+        # Yahoo treats escaped Unicode literally for Software—Application.
+        body: dict[str, Any] = {}
+        if payload is not None:
+            body = {
+                "data": json.dumps(
+                    payload, ensure_ascii=False, allow_nan=False
+                ).encode(),
+                "headers": {"Content-Type": "application/json"},
+            }
         response = await self.request(
-            method, url, refreshable=bool(auth), params=query, json=payload
+            method, url, refreshable=bool(auth), params=query, **body
         )
         if auth and response.status_code in AUTH_FAILURES:
             query = {**query, "crumb": await self._authenticate(query.get("crumb"))}
-            response = await self.request(method, url, params=query, json=payload)
+            response = await self.request(method, url, params=query, **body)
         try:
             return decode(response, field)
         except YahooError as exc:

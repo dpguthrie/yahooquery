@@ -9,14 +9,14 @@ guessing method names or argument values.
 | Resource | Use it for |
 | --- | --- |
 | [Versioned Markdown index](https://dpguthrie.github.io/yahooquery/llms.txt) | Choose the documentation for the installed package |
-| [3.11 index](https://dpguthrie.github.io/yahooquery/3.11/llms.txt) | Find a guide, workflow or API entry |
-| [Full 3.11 Markdown](https://dpguthrie.github.io/yahooquery/3.11/llms-full.txt) | Read the current guides and all reference methods together |
+| [3.12 index](https://dpguthrie.github.io/yahooquery/3.12/llms.txt) | Find a guide, workflow or API entry |
+| [Full 3.12 Markdown](https://dpguthrie.github.io/yahooquery/3.12/llms-full.txt) | Read the current guides and all reference methods together |
 | [API reference](../api.md) | Exact names, signatures, defaults, types and result shapes |
 | [MCP tool reference](mcp.md#choose-a-tool) | The default tools, argument schemas and output semantics |
 
 Every page in the versioned documentation navigation is available as Markdown by selecting **View Markdown** on the current site or using
 its equivalent `.md` URL (for example,
-[history.md](https://dpguthrie.github.io/yahooquery/3.11/guide/history.md)).
+[history.md](https://dpguthrie.github.io/yahooquery/3.12/guide/history.md)).
 Use the version that matches the installed package rather than mixing the old
 2.x classes with the current API.
 
@@ -29,6 +29,13 @@ Use the version that matches the installed package rather than mixing the old
   tools on its own. Its tool set intentionally exposes a
   subset of the Python API. Use a custom tool mapping when your application
   needs more.
+
+## Build a research universe
+
+1. Use `get_screen_fields` or `yq.screen_fields(query="revenue growth")`. Resolve the period and unit before setting a threshold. Use 15 for 15% on screening fields ending in `_pct`.
+2. Resolve categorical inputs with `get_screen_values` or `yq.screen_values("industry", sector="Technology")`. Use the returned key.
+3. Run [screen_instruments](mcp.md#screen_instruments) with structured filters or [client.screen](screening.md) with typed expressions. Check missing values. Preserve the original ranks.
+4. Pass only verified symbols into history or statement lookups. Report the requested period, the number of unverified matches and any downstream coverage gaps.
 
 ## Consume the complete result
 

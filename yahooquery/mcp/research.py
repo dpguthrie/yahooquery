@@ -31,6 +31,7 @@ from .requests import (
     Label,
     LocalPage,
     Page,
+    Region,
     Request,
     Selection,
     SymbolQuery,
@@ -337,16 +338,65 @@ class Screeners(LocalPage):
 
 
 class ScreenFields(LocalPage):
-    """List valid custom screen predicates, units and operators offline."""
+    """Find screen_instruments filters, units, operators and examples offline.
+
+    Try query="revenue growth". Percent fields use 15 for 15%. Empty operators
+    mean display only. Use legacy=true for positional criteria.
+    """
 
     output = Output[models.Predicate]
     asset_type: ScreenType = "equity"
+    query: Label | None = None
+    category: Label | None = None
+    include_unavailable: bool = False
+    legacy: bool = False
 
     async def fetch(self, client: yq.AsyncClient) -> yq.Result:
+        if self.legacy:
+            if self.category or self.query or self.include_unavailable:
+                raise ArgumentError("Use legacy alone with asset_type and paging.")
+            return yq.Result(
+                [
+                    dict(field=n, **s._asdict())
+                    for n, s in yq.screener_schema(self.asset_type).items()
+                ]
+            )
+        return yq.Result(
+            yq.screen_fields(
+                self.asset_type,
+                query=self.query or "",
+                category=self.category,
+                include_unavailable=self.include_unavailable,
+            )
+        )
+
+
+class ScreenValues(LocalPage):
+    """Find known choices offline. Scope industry by sector or exchange by region.
+
+    Examples only. Copy value, not the display label, into a filter.
+    """
+
+    output = Output[models.ScreenValue]
+    field: Label
+    asset_type: ScreenType = "equity"
+    sector: Label | None = None
+    region: Region | None = None
+    query: Label | None = None
+
+    async def fetch(self, client: yq.AsyncClient) -> yq.Result:
+        choices = yq.screen_values(
+            self.field,
+            asset_type=self.asset_type,
+            sector=self.sector,
+            region=self.region,
+        )
+        term = (self.query or "").casefold()
         return yq.Result(
             [
-                dict(field=name, **spec._asdict())
-                for name, spec in yq.screener_schema(self.asset_type).items()
+                dict(value=k, label=v)
+                for k, v in choices.items()
+                if term in (k + " " + v).casefold()
             ]
         )
 
