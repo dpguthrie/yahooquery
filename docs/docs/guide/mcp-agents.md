@@ -129,6 +129,6 @@ and distinguish partial data from a complete answer. Use the
 [tool reference](mcp.md#choose-a-tool) for valid parameters.
 
 To measure how agents use your server or capture approved intent and feedback,
-see [Improve your MCP server](mcp-observability.md). For capabilities not
+see [Improve your MCP server](mcp-observability/index.md). For capabilities not
 covered by the default tool set, use the [Python API](../api.md) or extend the
 server in your application.

@@ -60,7 +60,7 @@ Read `meta.delivery` before doing arithmetic. If the server returned a file prev
 
 Use these as tool arguments. The host supplies the MCP protocol envelope. Unknown arguments are rejected. The tools accept JSON arrays of ticker strings, including a single-element array for one ticker. Keep each symbol to 32 characters or fewer. Examples include `BRK-B`, `^GSPC`, `BTC-USD`, `ES=F` and `VOD.L`.
 
-These are the standard settings. Inspect `tools/list` for host-specific limits and enabled features. [Configure the server](mcp-settings.md) to change defaults. All query tools except `get_financial_metric` support [delivery options](#paging) when enabled. Applications that opt into observations can also accept [telemetry.intent](mcp-observability.md).
+These are the standard settings. Inspect `tools/list` for host-specific limits and enabled features. [Configure the server](mcp-settings.md) to change defaults. All query tools except `get_financial_metric` support [delivery options](#paging) when enabled. Applications that opt into observations can also accept [telemetry.intent](mcp-observability/index.md).
 
 ### lookup_instruments
 
@@ -521,7 +521,7 @@ built-in tools. Custom tools are inline by default. Set `pageable = True` on a r
 
 ## Observe and improve tool usage
 
-For an application-owned launcher, see [Improve your MCP server](mcp-observability.md)
+For an application-owned launcher, see [Improve your MCP server](mcp-observability/index.md)
 to opt into observations and intent, collect feedback from your agent, and turn
 recurring issues into repeatable evaluations. The default server does not export
 telemetry.

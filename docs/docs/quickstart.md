@@ -54,7 +54,7 @@ Install only the extras you need: `pandas` or `polars` for tables, `calendars` f
 - [Run requests with asyncio](guide/async.md) in a script or notebook.
 - [Connect an MCP host](guide/mcp.md) to a local read-only server.
 - [Connect Codex, Claude Code or your own agent](guide/mcp-agents.md).
-- [Improve your MCP server](guide/mcp-observability.md) with optional intent, feedback and evaluation.
+- [Improve your MCP server](guide/mcp-observability/index.md) with optional intent, feedback and evaluation.
 - [Look up a method signature](api.md) and its defaults.
 
 ## Markdown for agents

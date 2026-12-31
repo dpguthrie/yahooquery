@@ -31,7 +31,7 @@ This question uses the offline catalog. The expected children are
 `TotalCurrentAssets` and `TotalNonCurrentAssets`. In the project's **Traces**
 view, filter on `mcp-test`. Open the host session and inspect model calls, tool
 calls and the final answer. A host that executes code may group several MCP
-requests under a single execution step. Use [server observations](mcp-observability.md)
+requests under a single execution step. Use [server observations](mcp-observability/index.md)
 to count individual MCP calls.
 
 Native agent tracing can capture prompts, tool arguments, results and workspace
@@ -57,7 +57,7 @@ session ID when a host produces separate traces for a conversation.
 ## Capture intent and feedback
 
 The standard launcher has no observation callback. Point your agent at
-[an observed launcher](mcp-observability.md#1-opt-into-tool-observations)
+[an observed launcher](mcp-observability/index.md#1-opt-into-tool-observations)
 and use a separate process per session. Put the following guidance in the
 host's instructions so the user can ask an ordinary question.
 
@@ -325,7 +325,7 @@ the host to the evaluation server and disable alternative data sources.
    including failures, when dividing total spend by the number of correct answers.
    If the host omits cost, report token counts and cache reads separately.
 
-For custom applications, correlate [server observations](mcp-observability.md)
+For custom applications, correlate [server observations](mcp-observability/index.md)
 with the host session using a run ID. Allowlist the fields you export. Omit raw
 messages, tool payloads, credentials, paths, cursors and free-text intent.
 YahooQuery sends no observations by default.

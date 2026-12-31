@@ -450,6 +450,11 @@ def on_nav(nav, config, files):
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(source, encoding="utf-8")
         title = page.title or target.stem.replace("_", " ").title()
+        if uri == "guide/mcp-observability/index.md":
+            # Keep the original Markdown URL and its relative links for existing agents.
+            target.parent.with_suffix(".md").write_text(
+                source.replace("](../", "]("), encoding="utf-8"
+            )
         if uri == "guide/index.md" and not page.title:
             title = "Ticker, Screener and Research"
         if uri == "index.md":

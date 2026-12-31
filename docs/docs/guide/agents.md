@@ -62,7 +62,7 @@ Yahoo Finance. The server cannot authorize trades. File delivery requires host c
 
 ## Evaluate the integration
 
-Use [tool observations and feedback](mcp-observability.md) to understand
+Use [tool observations and feedback](mcp-observability/index.md) to understand
 why the agent called a tool, whether the tool returned complete data, and whether
 the overall task was solved. Create repeatable tests for expected results,
 missing data, invalid requests and honest abstention, then replay them after
