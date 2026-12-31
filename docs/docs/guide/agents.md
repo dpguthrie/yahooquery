@@ -1,6 +1,6 @@
 # Integrate with coding agents
 
-Use YahooQuery from a Python-based agent or connect the optional MCP
+Use yahooquery from a Python-based agent or connect the optional MCP
 server to a host. Follow the [host-specific setup](mcp-agents.md) for Codex, Claude Code or an application using the OpenAI Agents SDK. Start from the installed version and choose a workflow before
 guessing method names or argument values.
 

@@ -5,11 +5,11 @@ An agent may encounter incomplete data, choose the wrong tool, or work around an
 unsupported operation. Observing the tool call and understanding why the agent
 made it can help you decide what to improve.
 
-YahooQuery supports opt-in observations through a Python launcher you own. No
+yahooquery supports opt-in observations through a Python launcher you own. No
 observations are exported by default, and the package does not require a
 monitoring service.
 
-## How we evaluated YahooQuery
+## How we evaluated yahooquery
 
 We compared actual Codex and Claude Code sessions with different toolsets.
 We put intent and feedback instructions in the host configuration, gave
@@ -150,10 +150,10 @@ or a workaround was necessary:
 ```
 
 This is an illustrative **application-owned** record, not an argument to a
-YahooQuery tool or a built-in feedback endpoint. Your agent host can save it in
+yahooquery tool or a built-in feedback endpoint. Your agent host can save it in
 its own evaluation log or pass it to its existing feedback system, subject to
 your data policy. Only retain user-derived feedback with appropriate consent.
-There is no automatic submission to YahooQuery or its maintainers.
+There is no automatic submission to yahooquery or its maintainers.
 
 Include a task identifier in your host's records to associate the feedback with
 that task's tool calls. If you use a tracing system, correlate the host's
@@ -179,7 +179,7 @@ Use the observations and feedback to decide whether this is a recurring problem:
 | Successful calls but poor answers | Does the agent misinterpret dates, adjusted prices, currencies or missing values? |
 
 For the longer-horizon example, you could add a custom summary tool that uses
-YahooQuery's existing [historical price API](../history.md) to return just the
+yahooquery's existing [historical price API](../history.md) to return just the
 adjusted start/end prices and percentage change, instead of returning hundreds
 of individual bars. Use the [extension interface](../mcp.md#extend-the-server-in-your-application)
 to register this tool in your own launcher without forking the package. It should

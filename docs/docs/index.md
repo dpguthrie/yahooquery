@@ -1,4 +1,4 @@
-# YahooQuery
+# yahooquery
 
 Get market and financial data into your Python application. Query Yahoo Finance for quotes, price history, financial statements, company data, funds, derivatives, events and research, using a single client for one symbol or a portfolio.
 
@@ -12,7 +12,7 @@ Get market and financial data into your Python application. Query Yahoo Finance 
 
     ---
 
-    Install YahooQuery, retrieve prices for two symbols, and inspect the result.
+    Install yahooquery, retrieve prices for two symbols, and inspect the result.
 
     [Quickstart →](quickstart.md)
 
