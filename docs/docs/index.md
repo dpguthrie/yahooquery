@@ -2,7 +2,7 @@
 
 Get market and financial data into your Python application. Query Yahoo Finance for quotes, price history, financial statements, company data, funds, derivatives, events and research, using a single client for one symbol or a portfolio.
 
-[Get started](quickstart.md){ .md-button .md-button--primary } [API reference](api.md){ .md-button }
+[Python quickstart](quickstart.md){ .md-button .md-button--primary } [Connect an AI agent](guide/mcp.md){ .md-button .md-button--primary } [API reference](api.md){ .md-button }
 
 ## Start here
 
@@ -44,7 +44,7 @@ Get market and financial data into your Python application. Query Yahoo Finance 
 
     ---
 
-    Give an agent read-only tools for financial data, extend your MCP server, and measure task quality.
+    Connect an MCP host, configure limits, and analyze large datasets with pages or local files.
 
     [Connect an MCP host →](guide/mcp.md)
 
@@ -102,7 +102,7 @@ The [quickstart](quickstart.md) explains the result and how to handle incomplete
 
 ## Markdown for agents
 
-Guide an agent to the [versioned Markdown index](https://dpguthrie.github.io/yahooquery/3.9/llms.txt), the [combined documentation](https://dpguthrie.github.io/yahooquery/3.9/llms-full.txt), or the [agent integration guide](guide/agents.md). Use **View Markdown** on a current page to open its text directly. Every published documentation page in the navigation has a Markdown counterpart.
+Guide an agent to the [versioned Markdown index](https://dpguthrie.github.io/yahooquery/3.10/llms.txt), the [combined documentation](https://dpguthrie.github.io/yahooquery/3.10/llms-full.txt), or the [agent integration guide](guide/agents.md). Use **View Markdown** on a current page to open its text directly. Every published documentation page in the navigation has a Markdown counterpart.
 
 ## Existing users
 

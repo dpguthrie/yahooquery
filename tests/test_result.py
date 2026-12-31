@@ -95,3 +95,33 @@ def test_multi_symbol_table_matches_records(client, session, engine):
     assert [float(frame["close"][i]) for i in (0, 2, 3, 5)] == [1, 2.5, 1, 2.5]
     records[0]["close"] = 0
     assert bars.data["A"][0]["close"] == 1.0
+
+
+def test_keyed_coverage():
+    from yahooquery import Coverage, HistoryResult
+    from yahooquery.result import keyed_result
+
+    result = keyed_result(
+        ["MISSING", "ZERO", "EMPTY", "NO", "FAILED"],
+        {
+            "EMPTY": [],
+            "NO": {"valid": False},
+            "ZERO": [{"close": 0}],
+            "FAILED": YahooError("unavailable"),
+        },
+        "symbol",
+    )
+    assert result.coverage == Coverage(
+        ("MISSING", "ZERO", "EMPTY", "NO", "FAILED"),
+        ("ZERO", "NO"),
+        ("EMPTY",),
+        ("MISSING", "FAILED"),
+    )
+    assert Result([{"symbol": "A"}]).coverage is None
+    assert Result({"A": []}).coverage is None
+    history = HistoryResult(keyed_result(["B", "A"], {"A": []}, "symbol"), "1d")
+    assert (
+        history.actions().coverage
+        == history.coverage
+        == Coverage(("B", "A"), (), ("A",), ("B",))
+    )

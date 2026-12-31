@@ -1,23 +1,25 @@
 # Connect your agent to YahooQuery
 
-The server exposes the same read-only market data tools regardless of which MCP
+The server exposes the same market data tools regardless of which MCP
 host you choose. These examples use the local stdio server and
 [uv](https://docs.astral.sh/uv/) to launch the released MCP package. Python 3.11
 or later is required. For an existing Python environment or a custom server
 launcher, see [MCP setup](mcp.md).
+
+For agents that can read the server’s filesystem, enable [temporary results](mcp-settings.md#use-local-files) in the server environment. Keep paging for isolated or remote hosts. If you restrict tools by name, include `get_result_page` to read larger responses.
 
 ## Codex
 
 Add the server to your Codex configuration from the terminal:
 
 ```sh
-codex mcp add yahooquery -- uvx --from 'yahooquery[mcp]==3.9.0' yahooquery-mcp
+codex mcp add yahooquery -- uvx --from 'yahooquery[mcp]==3.10.0' yahooquery-mcp
 codex mcp list
 ```
 
 Restart your Codex session and ask:
 
-> Use the YahooQuery MCP server to find the canonical financial metric name for total revenue.
+Use the YahooQuery MCP server to find the canonical financial metric name for total revenue.
 
 This uses the offline financial metrics tool, so it is a simple connection
 check without requesting market data. Then try comparing the last five daily
@@ -32,7 +34,7 @@ for configuration and troubleshooting.
 From your project directory:
 
 ```sh
-claude mcp add --transport stdio yahooquery -- uvx --from 'yahooquery[mcp]==3.9.0' yahooquery-mcp
+claude mcp add --transport stdio yahooquery -- uvx --from 'yahooquery[mcp]==3.10.0' yahooquery-mcp
 claude mcp list
 ```
 
@@ -73,7 +75,7 @@ async def main():
         name="YahooQuery",
         params={
             "command": "uvx",
-            "args": ["--from", "yahooquery[mcp]==3.9.0", "yahooquery-mcp"],
+            "args": ["--from", "yahooquery[mcp]==3.10.0", "yahooquery-mcp"],
         },
         cache_tools_list=True,
         use_structured_content=True,
@@ -85,6 +87,8 @@ async def main():
             instructions=(
                 "Use YahooQuery tools for market data. Verify symbols, dates, "
                 "currency and missing data. Distinguish close from adjusted close. "
+                "Follow next_cursor with get_result_page to read all pages. "
+                "Never calculate totals from file previews. "
                 "Explain unsupported requests instead of inventing answers."
             ),
             mcp_servers=[server],

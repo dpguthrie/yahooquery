@@ -16,6 +16,7 @@ from yahooquery.mcp.server import server  # noqa: E402
 
 pytestmark = pytest.mark.anyio
 TOOLS = {
+    "get_result_page",
     "lookup_instruments",
     "get_quotes",
     "get_price_history",
@@ -57,7 +58,12 @@ async def test_discovery_and_rejections(finance):
     for tool in tools:
         assert tool.annotations.read_only_hint
         assert tool.annotations.open_world_hint == (
-            tool.name not in {"search_financial_metrics", "get_financial_metric"}
+            tool.name
+            not in {
+                "search_financial_metrics",
+                "get_financial_metric",
+                "get_result_page",
+            }
         )
         assert not tool.annotations.destructive_hint
         assert tool.input_schema["additionalProperties"] is False
@@ -66,15 +72,15 @@ async def test_discovery_and_rejections(finance):
         ("get_quotes", {"symbols": ["A"] * 21}),
         ("get_quotes", {"symbols": ["A B"]}),
         ("get_quotes", {"symbols": ["A"], "session": "secret"}),
-        ("get_price_history", {"symbols": ["A"], "period": "10y"}),
-        ("get_price_history", {"symbols": ["A"], "interval": "1m"}),
-        ("get_price_history", {"symbols": ["A"] * 4}),
+        ("get_price_history", {"symbols": ["A"], "period": "99y"}),
+        ("get_price_history", {"symbols": ["A"], "interval": "3m"}),
+        ("get_price_history", {"symbols": ["A"] * 21}),
         ("get_financials", {"symbols": ["A"], "metrics": []}),
         ("search_financial_metrics", {"query": " "}),
         ("search_financial_metrics", {"query": "assets", "template": "X"}),
         ("get_financial_metric", {"metric": " "}),
         ("get_financial_templates", {"symbols": []}),
-        ("get_financial_templates", {"symbols": ["A"] * 4}),
+        ("get_financial_templates", {"symbols": ["A"] * 21}),
         ("search_financial_metrics", {"query": "assets", "statement": "unknown"}),
         ("lookup_instruments", {"query": " ", "limit": 1000}),
         ("screen_instruments", {"regions": ["us"], "min_price": -1}),
@@ -205,7 +211,16 @@ async def test_history_local_day_currency_and_gaps(finance):
     assert row["timestamp"] == "2026-01-01T23:00:00Z"
     assert row["currency"] == "JPY"
     assert row["close"] == 50 and row["adjclose"] == 48
-    client.history.assert_awaited_once_with(["A", "B"], period="5d", events=None)
+    client.history.assert_awaited_once_with(
+        ["A", "B"],
+        period="5d",
+        interval="1d",
+        events=None,
+        adjust=False,
+        prepost=False,
+        start=None,
+        end=None,
+    )
 
 
 async def test_financials_keep_basis_and_frequency(finance):
@@ -237,7 +252,13 @@ async def test_financials_keep_basis_and_frequency(finance):
     assert row["reportedValue"] == 0 and row["restatedValue"] == 42
     assert row["asOfDate"] == "2025-09-30" and row["periodType"] == "3M"
     client.financials.assert_awaited_once_with(
-        ["A"], metrics=["TotalRevenue"], frequency="quarterly"
+        ["A"],
+        statement="all",
+        metrics=["TotalRevenue"],
+        frequency="quarterly",
+        trailing=False,
+        start=None,
+        end=None,
     )
 
 
@@ -275,8 +296,7 @@ async def test_listing_selection_and_screen_paging(finance):
 async def test_output_limits_and_invalid_provider_data(finance):
     host, client = finance
     for rows in [
-        [{"symbol": "A"}] * 101,
-        [{"symbol": "A", "shortName": "長" * 12000}],
+        [{"symbol": "A", "shortName": "長" * 24000}],
         [{"symbol": None}],
     ]:
         client.lookup.return_value = yq.Result(rows)
@@ -427,7 +447,9 @@ async def test_custom_tool_registry_and_client_isolation():
             "get_quotes",
             "single_quote",
         }
-        assert {t.name for t in (await default.list_tools()).tools} == set(TOOLS)
+        assert {t.name for t in (await default.list_tools()).tools} == set(TOOLS) | {
+            "get_result_page"
+        }
         assert (await call(host, "single_quote", symbols=["A", "B"]))["data"][0][
             "symbol"
         ] == "A"

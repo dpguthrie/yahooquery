@@ -61,6 +61,10 @@ def test_missing_and_reordered_quotes(session, client):
     r = client.quotes(["a", "MISSING", "B", "A"])
     assert list(r.data) == ["A", "B"]
     assert list(r.errors) == ["MISSING"]
+    assert r.coverage.requested == ("A", "MISSING", "B")
+    assert r.coverage.with_data == ("A", "B")
+    assert r.coverage.failed == ("MISSING",)
+    assert session.request.call_count == 2
     with pytest.raises(YahooError, match="MISSING"):
         r.to_records()
     assert r.to_records(allow_partial=True) == [

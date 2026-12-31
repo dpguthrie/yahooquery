@@ -9,6 +9,37 @@
 | A response is malformed or identifies the wrong instrument | Inspect `yq.ResponseError`. For renamed tickers, check Yahoo's canonical symbol. |
 | Arguments or extras are wrong | Fix a `ValueError` before retrying. For `ImportError`, install the [requested extra](guide/frames.md). |
 
+## Check coverage
+
+Check the result before converting to a table. A successful symbol with zero observations contributes no rows, so a table alone can hide gaps.
+
+```python
+import yahooquery as yq
+
+with yq.Client() as client:
+    result = client.history(["AAPL", "MSFT"], period="1mo")
+
+coverage = result.coverage
+if coverage is not None:
+    print(coverage.requested, coverage.with_data)
+    print("No observations", coverage.empty)
+    for key in coverage.failed:
+        print(key, result.errors[key])
+```
+
+Both clients compute `result.coverage` locally on access. For keyed results, `yq.Coverage` contains immutable tuples in normalized input order. Repeated inputs count once.
+
+| Attribute | Meaning |
+| --- | --- |
+| `requested` | All requested keys, such as symbols, saved screen IDs or ISINs |
+| `with_data` | A record or series was returned. A record containing zero, null fields or `valid=False` still counts. |
+| `empty` | A successful response contained no data for that key. A weekend can yield no daily bars. |
+| `failed` | Keys in `result.errors`, including keys omitted from a batch |
+
+The last three groups partition the requested keys. Unkeyed results such as search, custom screens and an aligned `history.prices()` table have `coverage=None`. Check the original history for symbol coverage. A client-wide error can still raise before a result exists.
+
+Coverage describes what came back. It cannot establish whether every expected trading day or value is present. For statements, also inspect [missing and unsupported metrics](guide/financials.md). A symbol can have rows and missing metrics at the same time. Use `client.validate()` separately when you need an explicit validation response. An omission or HTTP 404 alone cannot establish delisting.
+
 ## Keep successful rows
 
 ```python

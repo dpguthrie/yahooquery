@@ -166,7 +166,12 @@ class FinancialResult(Result[dict[str, list[dict]]]):
         unsupported: list[str],
     ):
         super().__init__(
-            result.data, result.errors, "symbol", SCHEMA, FinancialLayout(fields)
+            result.data,
+            result.errors,
+            "symbol",
+            SCHEMA,
+            FinancialLayout(fields),
+            _keys=result._keys,
         )
         self.unsupported = unsupported
         self._requested = tuple(metric.label for metric in fields.values())
