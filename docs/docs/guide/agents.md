@@ -9,14 +9,14 @@ guessing method names or argument values.
 | Resource | Use it for |
 | --- | --- |
 | [Versioned Markdown index](https://dpguthrie.github.io/yahooquery/llms.txt) | Choose the documentation for the installed package |
-| [3.10 index](https://dpguthrie.github.io/yahooquery/3.10/llms.txt) | Find a guide, workflow or API entry |
-| [Full 3.10 Markdown](https://dpguthrie.github.io/yahooquery/3.10/llms-full.txt) | Read the current guides and all reference methods together |
+| [3.11 index](https://dpguthrie.github.io/yahooquery/3.11/llms.txt) | Find a guide, workflow or API entry |
+| [Full 3.11 Markdown](https://dpguthrie.github.io/yahooquery/3.11/llms-full.txt) | Read the current guides and all reference methods together |
 | [API reference](../api.md) | Exact names, signatures, defaults, types and result shapes |
 | [MCP tool reference](mcp.md#choose-a-tool) | The default tools, argument schemas and output semantics |
 
 Every page in the versioned documentation navigation is available as Markdown by selecting **View Markdown** on the current site or using
 its equivalent `.md` URL (for example,
-[history.md](https://dpguthrie.github.io/yahooquery/3.10/guide/history.md)).
+[history.md](https://dpguthrie.github.io/yahooquery/3.11/guide/history.md)).
 Use the version that matches the installed package rather than mixing the old
 2.x classes with the current API.
 

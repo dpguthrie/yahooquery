@@ -37,7 +37,7 @@ def stream_quotes(symbols: Names, *, retries: int = 2) -> QuoteStream:
     return QuoteStream(symbols, retries=retries)
 
 
-__version__ = "3.10.0"
+__version__ = "3.11.0"
 __all__ = [
     "AsyncClient",
     "AsyncEventHooks",

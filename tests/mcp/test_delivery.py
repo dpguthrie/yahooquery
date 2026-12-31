@@ -170,6 +170,16 @@ async def test_options_and_preflight(client, monkeypatch):
             for t in (await host.list_tools()).tools
         }
         assert specs[HISTORY]["symbols"]["maxItems"] == 4
+        over = await host.call_tool("get_quotes", {"symbols": ["A"] * 5})
+        assert over.is_error and "at most 4" in over.content[0].text
+        missing = await host.call_tool(
+            HISTORY, {"symbols": ["A"], "fields": ["dividends", "adjclose", "splits"]}
+        )
+        assert (
+            missing.is_error
+            and "dividends, splits to events" in missing.content[0].text
+        )
+        assert "adjust" not in missing.content[0].text
         assert "delivery" not in specs[HISTORY]
         assert "close" in specs[HISTORY]["fields"]["anyOf"][0]["items"]["enum"]
         for params in [
@@ -328,7 +338,7 @@ async def test_strict_and_eviction(client):
 
 
 async def test_docs_cover_settings_and_tools():
-    from yahooquery.mcp.tools import TOOLS
+    from yahooquery.mcp.tools import ALL_TOOLS
 
     docs = Path(__file__).resolve().parents[2] / "docs/docs/guide"
     settings = (docs / "mcp-settings.md").read_text(encoding="utf-8")
@@ -336,7 +346,7 @@ async def test_docs_cover_settings_and_tools():
     for key in ServerSettings.model_fields:
         assert f"`{key}`" in settings
         assert f"`YAHOOQUERY_MCP_{key.upper()}`" in settings
-    for name, tool in TOOLS.items():
+    for name, tool in ALL_TOOLS.items():
         section = reference.split(f"### {name}\n", 1)[1].split("\n##", 1)[0]
         for arg in set(tool.model_fields) - {"offset", "limit"}:
             assert f"`{arg}`" in section, (name, arg)

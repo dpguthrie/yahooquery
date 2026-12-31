@@ -9,11 +9,11 @@ Use Python 3.11 or later. In an existing uv project, run `uv add yahooquery`. Al
 ```sh
 python -m venv .venv
 source .venv/bin/activate
-python -m pip install "yahooquery==3.10.0"
+python -m pip install "yahooquery==3.11.0"
 python -c "import yahooquery as yq; print(yq.__version__)"
 ```
 
-On Windows PowerShell, activate the environment with `.venv\Scripts\Activate.ps1`. Check that the printed version is `3.10.0`. No DataFrame library or Yahoo account is required for this example.
+On Windows PowerShell, activate the environment with `.venv\Scripts\Activate.ps1`. Check that the printed version is `3.11.0`. No DataFrame library or Yahoo account is required for this example.
 
 ## Compare two closing prices
 
@@ -59,4 +59,4 @@ Install only the extras you need: `pandas` or `polars` for tables, `calendars` f
 
 ## Markdown for agents
 
-Start with the [3.10 Markdown index](https://dpguthrie.github.io/yahooquery/3.10/llms.txt) to find one task. The [combined 3.10 guide](https://dpguthrie.github.io/yahooquery/3.10/llms-full.txt) includes the API reference and migration guide. For `Ticker`, use the separate [2.x index](https://dpguthrie.github.io/yahooquery/2.x/llms.txt).
+Start with the [3.11 Markdown index](https://dpguthrie.github.io/yahooquery/3.11/llms.txt) to find one task. The [combined 3.11 guide](https://dpguthrie.github.io/yahooquery/3.11/llms-full.txt) includes the API reference and migration guide. For `Ticker`, use the separate [2.x index](https://dpguthrie.github.io/yahooquery/2.x/llms.txt).

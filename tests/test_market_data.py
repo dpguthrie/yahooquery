@@ -398,6 +398,9 @@ def test_equity_paging_and_asset_check(client, session):
     for asset in ("etf", "mutualfund"):
         with pytest.raises(ValueError):
             client.screen(expr, asset_type=asset)
+        for sort in ("dayvolume", "intradaymarketcap"):
+            with pytest.raises(ValueError):
+                client.screen(("region", "eq", "us"), asset_type=asset, sort_by=sort)
     session.request.assert_not_called()
 
     def page(pos, kind):

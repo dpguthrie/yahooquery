@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import re
-from functools import cache
+from collections.abc import Mapping
 from math import ceil
-from typing import Annotated, ClassVar, get_args
+from typing import Annotated
 
-from pydantic import BaseModel, Field, StringConstraints
+from pydantic import Field, StringConstraints
 
 import yahooquery as yq
 from yahooquery.async_client import BATCH_SIZE
@@ -17,7 +17,6 @@ from yahooquery.data import bounds, symbol_names
 from yahooquery.discovery import (
     MAX_CLAUSES,
     MAX_DEPTH,
-    PAGE_SIZE,
     LookupType,
     ScreenType,
     SortField,
@@ -33,100 +32,36 @@ from yahooquery.financials import (
 )
 from yahooquery.history import ALL_EVENTS, HistoryEvent, select_events
 
+from . import models, research
 from .budget import LimitError, check_requests, history_budget
 from .models import (
     Bar,
     FinancialTemplate,
     Listing,
     Match,
-    Metadata,
     MetricDetails,
     MetricName,
     Observation,
     Output,
     Quote,
 )
+from .requests import (
+    ArgumentError,
+    Bound,
+    Label,
+    LocalPage,
+    Metric,
+    Page,
+    Price,
+    Region,
+    Request,
+    Selection,
+    Symbols,
+)
+from .requests import (
+    Symbol as Symbol,  # noqa: PLC0414 - public extension annotation
+)
 from .settings import ServerSettings
-
-Symbol = Annotated[
-    str,
-    StringConstraints(
-        strip_whitespace=True, max_length=32, pattern=r"^[A-Za-z0-9^][A-Za-z0-9.^=_-]*$"
-    ),
-]
-Metric = Annotated[str, StringConstraints(pattern=r"^[A-Za-z][A-Za-z0-9]{0,99}$")]
-Price = Annotated[float, Field(ge=0, allow_inf_nan=False)]
-Region = Annotated[str, StringConstraints(pattern=r"^[a-z]{2}$")]
-Label = Annotated[
-    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)
-]
-MAX_OFFSET = 1000
-Bound = Annotated[str, StringConstraints(max_length=48)] | int
-Symbols = Annotated[list[Symbol], Field(min_length=1)]
-
-
-class Request(BaseModel, extra="forbid", strict=True):
-    open_world: ClassVar[bool] = True
-    output: ClassVar[type[Output]]
-    invalid_input: ClassVar[str] = "Check ticker symbols against lookup_instruments."
-
-    pageable: ClassVar[bool] = False
-
-    def plan(self, settings: ServerSettings) -> None:
-        """Reject invalid or excessive queries before network I/O."""
-
-    def columns(self) -> list[str] | None:
-        return None
-
-    async def fetch(self, client: yq.AsyncClient) -> yq.Result:
-        raise NotImplementedError
-
-    def project(self, result: yq.Result, meta: Metadata) -> list[dict]:
-        coverage = result.coverage
-        if coverage is not None:
-            meta.requested = list(coverage.requested)
-            meta.with_data = list(coverage.with_data)
-            meta.failed = list(coverage.failed)
-            meta.empty = list(coverage.empty)
-        return result.to_records(allow_partial=True)
-
-
-class Selection(Request):
-    identity: ClassVar[tuple[str, ...]]
-    fields: list[Label] | None = Field(default=None, min_length=1)
-
-    @classmethod
-    @cache
-    def choices(cls) -> list[str]:
-        row = get_args(cls.output.model_fields["data"].annotation)[0]
-        return list(row.model_json_schema(mode="serialization")["properties"])
-
-    def columns(self) -> list[str] | None:
-        if self.fields is None:
-            return None
-        if not set(self.fields) <= set(self.choices()):
-            raise LimitError("Unknown field. Check fields in the tool schema.")
-        return list(dict.fromkeys((*self.identity, *self.fields)))
-
-
-class Page(Request):
-    limit: int = Field(default=10, ge=1, le=PAGE_SIZE)
-    offset: int = Field(default=0, ge=0, le=MAX_OFFSET)
-
-    def project(self, result: yq.Result, meta: Metadata) -> list[dict]:
-        rows = super().project(result, meta)
-        meta.page_rows = len(rows)
-        end = self.offset + self.limit
-        if len(rows) == self.limit and end <= MAX_OFFSET:
-            meta.next_offset = end
-        return rows
-
-    def local_page(self, rows: list[dict], meta: Metadata) -> list[dict]:
-        meta.total_rows = len(rows)
-        end = self.offset + self.limit
-        if end < len(rows):
-            meta.next_offset = end
-        return rows[self.offset : end]
 
 
 class Lookup(Page):
@@ -161,7 +96,7 @@ class Lookup(Page):
 class Quotes(Selection):
     """Get recent regular-market prices and times. Quotes may be delayed."""
 
-    output = Output[Quote]
+    output = Output[models.QuoteDetails]
     identity = ("symbol", "currency", "regularMarketTime", "exchangeDataDelayedBy")
 
     symbols: Symbols
@@ -171,6 +106,11 @@ class Quotes(Selection):
 
     async def fetch(self, client: yq.AsyncClient) -> yq.Result:
         return await client.quotes(self.symbols)
+
+    def columns(self):
+        return super().columns() or [
+            field.alias for field in Quote.model_fields.values()
+        ]
 
 
 class History(Selection):
@@ -188,7 +128,10 @@ class History(Selection):
     end: Bound | None = None
     prepost: bool = False
     adjust: bool = False
-    events: HistoryEvent | list[HistoryEvent] | None = None
+    events: HistoryEvent | list[HistoryEvent] | None = Field(
+        default=None,
+        description="Enable events before selecting their fields.",
+    )
 
     def plan(self, settings):
         if (
@@ -207,12 +150,17 @@ class History(Selection):
     def columns(self):
         selected = super().columns()
         excluded = set[str](ALL_EVENTS).difference(select_events(self.events))
-        if self.adjust:
-            excluded.add("adjclose")
-        if selected and excluded.intersection(selected):
-            raise LimitError(
-                "Enable selected events or remove adjclose with adjust=true."
+        missing = excluded.intersection(selected or ())
+        if missing:
+            raise ArgumentError(
+                f"Add {', '.join(sorted(missing))} to events to select these fields."
             )
+        if self.adjust:
+            if selected and "adjclose" in selected:
+                raise ArgumentError(
+                    "Use close with adjust=true or adjclose with adjust=false."
+                )
+            excluded.add("adjclose")
         return selected or [name for name in self.choices() if name not in excluded]
 
     async def fetch(self, client: yq.AsyncClient) -> yq.Result:
@@ -258,7 +206,7 @@ class FinancialTemplates(Request):
         return await client.financial_templates(self.symbols)
 
 
-class SearchMetrics(Page):
+class SearchMetrics(LocalPage):
     """Find metrics offline. Supply a query or a statement, template or frequency."""
 
     open_world = False
@@ -271,7 +219,7 @@ class SearchMetrics(Page):
     template: Template | None = Field(
         default=None,
         description=(
-            "Optional display filter from get_financial_templates. N normal, B bank, "
+            "Optional statement layout. N normal, B bank, "
             "I insurance, V investment company. Omit to search all metrics."
         ),
     )
@@ -300,21 +248,31 @@ class SearchMetrics(Page):
         ]
         return yq.Result(rows)
 
-    def project(self, result, meta):
-        meta.source = "yahooquery"
-        return self.local_page(result.data, meta)
+
+MAX_SUGGESTIONS = 5
+
+
+def metric_error(name: str, statement: Statement = "all") -> ArgumentError:
+    matches = list(yq.financial_metrics(statement, query=name))
+    tip = "Use an exact metric name such as TotalAssets."
+    if matches and len(matches) <= MAX_SUGGESTIONS:
+        tip = "Possible matches: " + ", ".join(matches)
+    label = f" {name}" if name.isalnum() else ""
+    return ArgumentError(f"Unknown metric{label}. {tip}")
 
 
 class GetMetric(Request):
-    """Inspect units, parents and children offline. Use get_financials for values."""
+    """Inspect metric units, parents and children offline. Excludes reported values."""
 
     open_world = False
     output = Output[MetricDetails]
-    invalid_input = "Use an exact name, alias or ID from search_financial_metrics."
     metric: Label = Field(description="Exact metric name, alias or Yahoo ID.")
 
     async def fetch(self, client: yq.AsyncClient) -> yq.Result:
-        info = yq.metric_info(self.metric)
+        try:
+            info = yq.metric_info(self.metric)
+        except ValueError as exc:
+            raise metric_error(self.metric) from exc
         row = {
             **info,
             "metric": info["name"],
@@ -336,8 +294,7 @@ class Financials(Selection):
 
     output = Output[Observation]
     invalid_input = (
-        "Check names with search_financial_metrics and verify frequency. "
-        "Try TotalRevenue with annual frequency."
+        "Check metric names and frequency. Try TotalRevenue with annual frequency."
     )
     symbols: Symbols
     identity = ("symbol", "metric", "asOfDate", "periodType", "currencyCode")
@@ -350,7 +307,7 @@ class Financials(Selection):
         min_length=1,
         description=(
             "Metric names without frequency prefixes, e.g. "
-            "TotalRevenue, BasicEPS or TotalAssets. Use search_financial_metrics."
+            "TotalRevenue, BasicEPS or TotalAssets."
         ),
     )
     frequency: Frequency = "annual"
@@ -361,7 +318,11 @@ class Financials(Selection):
         if self.metrics:
             if len(self.metrics) > settings.max_metrics:
                 raise LimitError("Too many metrics. Reduce the selection.")
-            select_metrics(self.metrics, self.statement or "all")
+            for metric in self.metrics:
+                try:
+                    select_metrics([metric], self.statement or "all")
+                except ValueError as exc:
+                    raise metric_error(metric, self.statement or "all") from exc
         bounds(self.start, self.end)
         codes, _ = financial_metrics(
             self.statement or "all", self.frequency, self.metrics, self.trailing
@@ -391,7 +352,14 @@ class Financials(Selection):
         if isinstance(result, yq.FinancialResult):
             meta.unsupported = result.unsupported
             meta.missing = result.missing
-        return super().project(result, meta)
+        rows = super().project(result, meta)
+        if not self.fields or "reportedValue" in self.fields:
+            blanks = sum(row.get("reportedValue") is None for row in rows)
+            if blanks:
+                meta.warning = (
+                    f"{blanks} rows lack reportedValue. Check restatedValue separately."
+                )
+        return rows
 
 
 def criterion(node: list, depth: int = 1) -> tuple:
@@ -403,7 +371,10 @@ def criterion(node: list, depth: int = 1) -> tuple:
 
 
 class Screen(Page, Selection):
-    """Use regions and flat filters or nested criteria. Rank stays in each row."""
+    """Use a saved screen alone or filter and sort a custom screen.
+
+    Equity sorts include dayvolume and intradaymarketcap. Check meta.warning.
+    """
 
     output = Output[Match]
     identity = ("rank", "symbol", "exchange", "currency", "exchangeDataDelayedBy")
@@ -440,10 +411,21 @@ class Screen(Page, Selection):
     volume_gt: Price | None = Field(
         default=None, description="Strict lower bound in shares."
     )
+    saved: Label | None = None
     sort_by: SortField = "ticker"
     descending: bool = True
 
     async def fetch(self, client: yq.AsyncClient) -> yq.Result:
+        if self.saved:
+            if self.model_fields_set - {"saved", "limit", "offset", "fields"}:
+                raise ArgumentError(
+                    "Use saved without custom filters or sort settings."
+                )
+            if self.saved not in yq.predefined_screeners():
+                raise ArgumentError("Choose an exact saved name from search_screeners.")
+            return await client.screeners(
+                [self.saved], limit=self.limit, offset=self.offset
+            )
         query = self.query()
         screen_query(query, self.asset_type)
         return await client.screen(
@@ -454,6 +436,47 @@ class Screen(Page, Selection):
             limit=self.limit,
             offset=self.offset,
         )
+
+    def ranking_field(self):
+        return {
+            "dayvolume": "regularMarketVolume",
+            "intradaymarketcap": "marketCap",
+        }.get(self.sort_by)
+
+    def columns(self):
+        columns = super().columns()
+        key = self.ranking_field()
+        if columns and key and key not in columns:
+            columns.append(key)
+        return columns
+
+    def project(self, result, meta):
+        rows = super().project(result, meta)
+        key = self.ranking_field()
+        thresholds = {
+            "regularMarketVolume": self.volume_gt,
+            "marketCap": self.market_cap_gt,
+        }
+        selected = []
+        skipped = {}
+        for row in rows:
+            failed = [
+                field
+                for field, minimum in thresholds.items()
+                if (field == key and row.get(field) is None)
+                or (minimum is not None and (row.get(field) or 0) <= minimum)
+            ]
+            if failed:
+                skipped[row["symbol"]] = failed
+            else:
+                selected.append(row)
+        if skipped:
+            meta.skipped = skipped
+            meta.warning = (
+                f"Skipped {len(rows) - len(selected)} unverifiable screen rows. "
+                "Ranks and offsets use the original page."
+            )
+        return selected
 
     def query(self) -> tuple:
         if self.criteria is not None:
@@ -500,13 +523,86 @@ class Screen(Page, Selection):
         return ("all", *filters) if len(filters) > 1 else criteria
 
 
-TOOLS: dict[str, type[Request]] = {
-    "lookup_instruments": Lookup,
-    "get_quotes": Quotes,
-    "get_price_history": History,
-    "get_financial_templates": FinancialTemplates,
-    "search_financial_metrics": SearchMetrics,
-    "get_financial_metric": GetMetric,
-    "get_financials": Financials,
-    "screen_instruments": Screen,
+TOOLSETS: dict[str, dict[str, type[Request]]] = {
+    "core": {
+        "lookup_instruments": Lookup,
+        "get_quotes": Quotes,
+        "get_price_history": History,
+    },
+    "financials": {
+        "get_financial_templates": FinancialTemplates,
+        "search_financial_metrics": SearchMetrics,
+        "get_financial_metric": GetMetric,
+        "get_financials": Financials,
+    },
+    "screening": {"screen_instruments": Screen},
+    "research": {
+        "get_company_profile": research.Profile,
+        "get_key_statistics": research.Statistics,
+        "get_earnings_history": research.EarningsHistory,
+        "get_analyst_estimates": research.Estimates,
+        "get_sec_filings": research.Filings,
+        "get_news": research.News,
+        "get_calendar": research.Calendar,
+    },
+    "ownership": {
+        "get_ownership": research.Ownership,
+        "get_insider_transactions": research.InsiderTransactions,
+    },
+    "funds": {
+        "get_fund_profile": research.FundProfile,
+        "get_fund_holdings": research.FundHoldings,
+    },
+    "derivatives": {
+        "get_option_expirations": research.Expirations,
+        "get_options": research.Options,
+        "get_futures_chain": research.Futures,
+    },
+    "markets": {
+        "get_market_summary": research.MarketSummary,
+        "get_related_symbols": research.RelatedSymbols,
+        "get_corporate_actions": research.Actions,
+    },
+    "discovery": {
+        "search_screeners": research.Screeners,
+        "get_screen_fields": research.ScreenFields,
+        "search_fields": research.SearchFields,
+        "get_field": research.GetField,
+    },
 }
+DEFAULT_TOOLSETS = ("core", "financials", "screening")
+# Keep launchers extending the original TOOLS mapping on their existing surface.
+TOOLS = {
+    name: tool for group in DEFAULT_TOOLSETS for name, tool in TOOLSETS[group].items()
+}
+ALL_TOOLS = {name: tool for group in TOOLSETS.values() for name, tool in group.items()}
+
+
+def select_tools(
+    settings: ServerSettings, tools: Mapping[str, type[Request]] | None
+) -> dict[str, type[Request]]:
+    """Filter the active registry by name, preserving its order and replacements."""
+    available = ALL_TOOLS if tools is None else tools
+    groups = settings.toolsets or ()
+    names = set(settings.tools or ())
+    if not groups and not names:
+        if tools is not None:
+            return dict(tools)
+        groups = ("default",)
+
+    unknown = names.difference(available)
+    if unknown:
+        raise ValueError(f"Unknown MCP tools: {', '.join(sorted(unknown))}")
+    for group in groups:
+        if group == "all":
+            names.update(available)
+        elif group == "default":
+            names.update(TOOLS)
+        elif group in TOOLSETS:
+            names.update(TOOLSETS[group])
+        else:
+            raise ValueError(f"Unknown MCP toolset: {group}")
+    selected = {name: tool for name, tool in available.items() if name in names}
+    if not selected:
+        raise ValueError("No tools match the selected MCP toolsets")
+    return selected

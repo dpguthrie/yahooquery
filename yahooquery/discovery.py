@@ -156,7 +156,7 @@ def visualization_params(
 
 
 ScreenType = Literal["equity", "etf", "mutualfund"]
-SortField = Literal["ticker", "intradayprice"]
+SortField = Literal["ticker", "intradayprice", "dayvolume", "intradaymarketcap"]
 Market = Literal[
     "US",
     "GB",

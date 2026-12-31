@@ -1,5 +1,14 @@
 # Release Notes
 
+3.11.0
+------
+
+- [Choose MCP toolsets](guide/mcp-settings.md#choose-tools) or individual tools. Existing launchers keep the same nine tools. Enable `all` for the complete catalog.
+- [Explore company data](guide/mcp.md#optional-tools), earnings and event calendars, filings, market data, ownership, top fund holdings, options and futures. Search the enabled columns and saved screens offline.
+- Request additional quote fields explicitly. Compare yield units, check warnings about missing reported values and use suggested metric names when a lookup fails.
+- Sort equity screens by `dayvolume` or `intradaymarketcap` in both Python clients and MCP. The MCP server flags skipped rows and preserves Yahoo's paging offsets.
+- [Measure tool use](guide/mcp-observability.md) with agent intent, feedback and an optional [Braintrust walkthrough](guide/mcp-braintrust.md).
+
 3.10.0
 ------
 

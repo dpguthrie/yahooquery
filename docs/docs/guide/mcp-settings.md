@@ -1,6 +1,57 @@
-# Configure MCP limits and files
+# Configure MCP tools, limits and files
 
 Start with [the standard launcher](mcp.md#launch-with-uvx). It returns small results inline and keeps larger results in memory for paging. By default it writes no result files. Python `Client` and `AsyncClient` have no MCP delivery limits.
+
+## Choose tools
+
+You can limit what a host can discover and call. Leave both
+settings unset for the standard tools. For a price assistant that also needs
+metric definitions, add these entries to the launcher's `env` object and restart
+the host.
+
+```json
+{
+  "YAHOOQUERY_MCP_TOOLSETS": "core",
+  "YAHOOQUERY_MCP_TOOLS": "get_financial_metric"
+}
+```
+
+| Toolset | Query tools |
+| --- | --- |
+| `core` | `lookup_instruments`, `get_quotes`, `get_price_history` |
+| `financials` | `get_financial_templates`, `search_financial_metrics`, `get_financial_metric`, `get_financials` |
+| `screening` | `screen_instruments` |
+| `research` | `get_company_profile`, `get_key_statistics`, `get_earnings_history`, `get_analyst_estimates`, `get_sec_filings`, `get_news`, `get_calendar` |
+| `markets` | `get_market_summary`, `get_related_symbols`, `get_corporate_actions` |
+| `discovery` | `search_fields`, `get_field`, `search_screeners`, `get_screen_fields` |
+| `ownership` | `get_ownership`, `get_insider_transactions` |
+| `funds` | `get_fund_profile`, `get_fund_holdings` |
+| `derivatives` | `get_option_expirations`, `get_options`, `get_futures_chain` |
+| `default` | `core`, `financials` and `screening` |
+| `all` | All registered tools, including any added in future versions |
+
+Use comma-separated names in either setting. The server combines the two lists,
+removes duplicates and keeps registry order. Setting only `YAHOOQUERY_MCP_TOOLS`
+selects exactly those query tools. The server adds `get_result_page` automatically
+when a selected tool supports paging and overflow is not `error`. Leave it out of
+your selection. Blank entries, unknown names and selections that leave no tools
+stop startup.
+
+In a Python launcher, use the same names as tuples. This example enables the two
+offline financial discovery tools and paging.
+
+```python
+from yahooquery.mcp.server import ServerSettings, create_server
+
+settings = ServerSettings(tools=("search_financial_metrics", "get_financial_metric"))
+server = create_server(settings=settings)
+```
+
+If you [register custom tools](mcp.md#extend-the-server-in-your-application),
+`create_server(tools=...)` replaces the registry. With no selection, every tool
+in that registry is available. Settings filter the replacement registry by name.
+Even `all` cannot restore removed tools. Call `tools/list` to check the effective
+catalog.
 
 ## Use local files
 
@@ -11,7 +62,7 @@ Enable files when the server and agent share a filesystem and the agent can run 
   "mcpServers": {
     "yahooquery": {
       "command": "uvx",
-      "args": ["--from", "yahooquery[mcp]==3.10.0", "yahooquery-mcp"],
+      "args": ["--from", "yahooquery[mcp]==3.11.0", "yahooquery-mcp"],
       "env": {
         "YAHOOQUERY_MCP_LOCAL_RESULTS": "true"
       }
@@ -51,6 +102,8 @@ The command-line launcher reads the following environment variables at startup. 
 
 | Python setting | Environment variable | Default | Effect |
 | --- | --- | --- | --- |
+| `toolsets` | `YAHOOQUERY_MCP_TOOLSETS` | Unset | [Groups of tools](#choose-tools) to enable |
+| `tools` | `YAHOOQUERY_MCP_TOOLS` | Unset | Individual query tools to enable |
 | `max_symbols` | `YAHOOQUERY_MCP_MAX_SYMBOLS` | 20 | Entries per symbol input array |
 | `max_metrics` | `YAHOOQUERY_MCP_MAX_METRICS` | 32 | Explicit financial names per call |
 | `max_upstream_requests` | `YAHOOQUERY_MCP_MAX_UPSTREAM_REQUESTS` | 20 | Planned data requests including symbol fan-out, chart windows and financial batches |

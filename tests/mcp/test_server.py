@@ -12,7 +12,7 @@ import pytest
 import yahooquery as yq
 
 mcp = pytest.importorskip("mcp")
-from yahooquery.mcp.server import server  # noqa: E402
+from yahooquery.mcp.server import ServerSettings, create_server, server  # noqa: E402
 
 pytestmark = pytest.mark.anyio
 TOOLS = {
@@ -154,7 +154,7 @@ async def test_local_metric_details(finance):
     alias = await call(host, details, metric="OperatingCashFlow")
     assert alias["data"][0]["aliases"] == ["OperatingCashFlow"]
     unknown = await host.call_tool(details, {"metric": "assets"})
-    assert unknown.is_error and "search_financial_metrics" in unknown.content[0].text
+    assert unknown.is_error and "TotalAssets" in unknown.content[0].text
     assert not client.method_calls
 
 
@@ -340,9 +340,10 @@ async def test_bad_metrics_and_bounds_fail_before_network(monkeypatch):
     monkeypatch.setattr("curl_cffi.requests.AsyncSession", lambda **kwargs: session)
     async with mcp.Client(server) as host:
         response = await host.call_tool(
-            "get_financials", {"symbols": ["A"], "metrics": ["MadeUpMetric"]}
+            "get_financials",
+            {"symbols": ["A"], "metrics": ["OperatingCashFlow", "MadeUpMetric"]},
         )
-        assert response.is_error and "TotalRevenue" in response.content[0].text
+        assert response.is_error and "MadeUpMetric" in response.content[0].text
         response = await host.call_tool(
             "screen_instruments", {"regions": ["us"], "min_price": 20, "max_price": 10}
         )
@@ -427,11 +428,15 @@ async def test_metric_coverage(monkeypatch):
 
 
 async def test_custom_tool_registry_and_client_isolation():
-    from yahooquery.mcp.server import create_server
-    from yahooquery.mcp.tools import TOOLS, Quotes
+    from yahooquery.mcp.tools import TOOLS as DEFAULTS
+    from yahooquery.mcp.tools import Quotes, Symbol
+
+    assert set(DEFAULTS) == TOOLS - {"get_result_page"}
 
     class OneQuote(Quotes):
         """Only one ticker at a time."""
+
+        symbols: list[Symbol]
 
         async def fetch(self, client):
             return await client.quotes(self.symbols[:1])
@@ -447,9 +452,7 @@ async def test_custom_tool_registry_and_client_isolation():
             "get_quotes",
             "single_quote",
         }
-        assert {t.name for t in (await default.list_tools()).tools} == set(TOOLS) | {
-            "get_result_page"
-        }
+        assert {t.name for t in (await default.list_tools()).tools} == TOOLS
         assert (await call(host, "single_quote", symbols=["A", "B"]))["data"][0][
             "symbol"
         ] == "A"
@@ -459,8 +462,6 @@ async def test_custom_tool_registry_and_client_isolation():
 
 
 async def test_opt_in_observations():
-    from yahooquery.mcp.server import create_server
-
     client = AsyncMock(spec=yq.AsyncClient)
     client.__aenter__.return_value = client
     client.quotes.return_value = yq.Result(
@@ -528,7 +529,6 @@ async def test_default_server_does_not_accept_intent(finance):
 
 async def test_observations_preserve_financial_coverage():
     from yahooquery.financials import Metric
-    from yahooquery.mcp.server import create_server
 
     client = AsyncMock(spec=yq.AsyncClient)
     client.__aenter__.return_value = client
@@ -585,3 +585,100 @@ async def test_observations_preserve_financial_coverage():
         )
         assert result["meta"]["missing"] == {"A": ["trailingBasicEPS"]}
         assert observer.await_args.args[0].outcome == "partial"
+
+
+@pytest.mark.parametrize("group", ["default", "all", "research"])
+async def test_standard_toolsets(group):
+    from yahooquery.mcp.tools import TOOLSETS
+
+    assert set(TOOLSETS["research"]) >= {
+        "get_company_profile",
+        "get_key_statistics",
+        "get_news",
+        "get_sec_filings",
+        "get_earnings_history",
+        "get_analyst_estimates",
+    }
+    instance = create_server(settings=ServerSettings(toolsets=(group,)))
+    expected = TOOLS
+    if group == "all":
+        expected = {"get_result_page"}.union(*TOOLSETS.values())
+    elif group == "research":
+        expected = {"get_result_page", *TOOLSETS[group]}
+    async with mcp.Client(instance) as host:
+        assert {tool.name for tool in (await host.list_tools()).tools} == expected
+
+
+async def test_stdio_tool_selection():
+    process = mcp.StdioServerParameters(
+        command=sys.executable,
+        args=["-m", "yahooquery.mcp"],
+        env={
+            "YAHOOQUERY_MCP_TOOLSETS": "core",
+            "YAHOOQUERY_MCP_TOOLS": "get_quotes, get_financial_metric",
+        },
+    )
+    async with mcp.Client(process, read_timeout_seconds=10) as host:
+        tools = (await host.list_tools()).tools
+        assert [tool.name for tool in tools] == [
+            "lookup_instruments",
+            "get_quotes",
+            "get_price_history",
+            "get_financial_metric",
+            "get_result_page",
+        ]
+        assert "screen_instruments" not in json.dumps(tools[-1].output_schema)
+        assert "get_financials" not in tools[-2].description
+        disabled = await host.call_tool("search_financial_metrics", {"query": "eps"})
+        assert disabled.is_error and "Unknown tool" in disabled.content[0].text
+        await call(host, "get_financial_metric", metric="TotalRevenue")
+
+
+@pytest.mark.parametrize(
+    "settings,expected",
+    [
+        (ServerSettings(tools=("get_financial_metric",)), ["get_financial_metric"]),
+        (
+            ServerSettings(toolsets=("screening",), overflow="error"),
+            ["screen_instruments"],
+        ),
+    ],
+)
+async def test_no_page_tool(settings, expected):
+    instance = create_server(settings=settings)
+    async with mcp.Client(instance) as host:
+        assert [t.name for t in (await host.list_tools()).tools] == expected
+        assert (await host.call_tool("get_result_page", {"cursor": "test"})).is_error
+
+
+async def test_toolsets_filter_custom_registry():
+    from yahooquery.mcp.tools import Quotes
+
+    custom = {"get_quotes": Quotes, "custom_quote": Quotes}
+    for group, expected in [("core", ["get_quotes"]), ("all", list(custom))]:
+        instance = create_server(
+            tools=custom, settings=ServerSettings(toolsets=(group,))
+        )
+        async with mcp.Client(instance) as host:
+            assert [t.name for t in (await host.list_tools()).tools] == [
+                *expected,
+                "get_result_page",
+            ]
+    with pytest.raises(ValueError, match="No tools"):
+        create_server(tools=custom, settings=ServerSettings(toolsets=("financials",)))
+
+
+@pytest.mark.parametrize(
+    "key,value",
+    [
+        ("TOOLS", ""),
+        ("TOOLS", "get_quotes,"),
+        ("TOOLS", "get_result_page"),
+        ("TOOLSETS", "all,typo"),
+        ("TOOLS", "get_quotes,typo"),
+    ],
+)
+def test_invalid_tool_selection(monkeypatch, key, value):
+    monkeypatch.setenv(f"YAHOOQUERY_MCP_{key}", value)
+    with pytest.raises(ValueError):
+        create_server(settings=ServerSettings.from_env())

@@ -626,6 +626,9 @@ class AsyncClient:
         if (
             asset_type not in get_args(ScreenType)
             or sort_by not in get_args(SortField)
+            or (
+                asset_type != "equity" and sort_by in {"dayvolume", "intradaymarketcap"}
+            )
             or type(descending) is not bool
         ):
             raise ValueError("Invalid screen settings")
