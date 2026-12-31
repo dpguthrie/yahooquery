@@ -1,6 +1,14 @@
 Change Log
 ==========
 
+3.11.0
+------
+
+- Choose individual MCP tools or toolsets. The default keeps the nine existing tools.
+- Enable optional discovery, company research, calendars, markets, ownership, funds and derivatives.
+- Request additional quote columns and inspect yield units, missing reported values and metric suggestions.
+- Sort equity screens by volume or market capitalization. MCP preserves provider offsets when it skips unverifiable rows.
+
 3.10.0
 ------
 

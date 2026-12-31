@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 from .budget import LimitError
 from .delivery import Continuation, DeliveryOptions
 from .settings import ServerSettings
-from .tools import TOOLS, Financials, GetMetric, Request, Selection
+from .tools import ALL_TOOLS, Financials, GetMetric, Request, Selection
 
 NEXT = "get_result_page"
 
@@ -29,7 +29,7 @@ class Operation:
 
     @property
     def builtin(self) -> bool:
-        return self.tool in TOOLS.values()
+        return self.tool in ALL_TOOLS.values()
 
     @property
     def pageable(self) -> bool:

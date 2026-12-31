@@ -80,9 +80,10 @@ nav:
   - MCP and agents:
       - MCP quickstart and tools: guide/mcp.md
       - Connect Codex, Claude Code or your own agent: guide/mcp-agents.md
-      - Configure limits and files: guide/mcp-settings.md
+      - Configure tools, limits and files: guide/mcp-settings.md
       - Integrate with coding agents: guide/agents.md
       - Improve your MCP server: guide/mcp-observability.md
+      - Evaluate with Braintrust: guide/mcp-braintrust.md
   - Guides:
       - Explore market data:
           - Find instruments and fields: guide/discovery.md

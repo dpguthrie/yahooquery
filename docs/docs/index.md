@@ -102,7 +102,7 @@ The [quickstart](quickstart.md) explains the result and how to handle incomplete
 
 ## Markdown for agents
 
-Guide an agent to the [versioned Markdown index](https://dpguthrie.github.io/yahooquery/3.10/llms.txt), the [combined documentation](https://dpguthrie.github.io/yahooquery/3.10/llms-full.txt), or the [agent integration guide](guide/agents.md). Use **View Markdown** on a current page to open its text directly. Every published documentation page in the navigation has a Markdown counterpart.
+Guide an agent to the [versioned Markdown index](https://dpguthrie.github.io/yahooquery/3.11/llms.txt), the [combined documentation](https://dpguthrie.github.io/yahooquery/3.11/llms-full.txt), or the [agent integration guide](guide/agents.md). Use **View Markdown** on a current page to open its text directly. Every published documentation page in the navigation has a Markdown counterpart.
 
 ## Existing users
 

@@ -39,7 +39,7 @@ with yq.Client() as client:
 print(matches.to_records()[:2])
 ```
 
-Use `equity`, `etf` or `mutualfund`. The region accepts a lowercase two-letter code and equality only. Price comparisons accept `eq`, `gt`, `gte`, `lt`, `lte` and the two-bound `between` form. Use finite nonnegative numbers in listing currency and put the lower bound first. Groups require at least two children. Use at most 50 nodes including groups and at most five levels. Sort by `ticker` or `intradayprice`. Quotes and rankings may move between page requests.
+Use `equity`, `etf` or `mutualfund`. The region accepts a lowercase two-letter code and equality only. Price comparisons accept `eq`, `gt`, `gte`, `lt`, `lte` and the two-bound `between` form. Use finite nonnegative numbers in listing currency and put the lower bound first. Groups require at least two children. Use at most 50 nodes including groups and at most five levels. Sort by `ticker` or `intradayprice`. Equities also support `dayvolume` and `intradaymarketcap`. Verify the returned values before ranking. The Python client preserves Yahoo rows even when a sort value is missing. Quotes and rankings may move between page requests.
 
 Use market status for a current snapshot. The region changes which hours Yahoo returns. Its region codes differ from the summary’s market groups. Use [trading sessions](../dates.md) for historical dates.
 

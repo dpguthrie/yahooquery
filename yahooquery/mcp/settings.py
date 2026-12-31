@@ -4,15 +4,26 @@ import os
 from pathlib import Path
 from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, StrictBool, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictBool,
+    StringConstraints,
+    model_validator,
+)
 
 Positive = Annotated[int, Field(strict=True, gt=0)]
+Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+ToolNames = Annotated[tuple[Name, ...], Field(min_length=1)]
 
 
 class ServerSettings(BaseModel):
-    """Per-server query, reply and storage limits."""
+    """Per-server tool selection, query, reply and storage limits."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
+    toolsets: ToolNames | None = None
+    tools: ToolNames | None = None
     max_symbols: Positive = 20
     max_metrics: Positive = 32
     max_upstream_requests: Positive = 20
@@ -61,6 +72,8 @@ class ServerSettings(BaseModel):
                 if value.lower() not in {"true", "false", "1", "0"}:
                     raise ValueError(f"Expected true or false for {key}")
                 options[name] = value.lower() in {"true", "1"}
+            elif name in {"toolsets", "tools"}:
+                options[name] = value.split(",")
             elif name in {"result_dir", "overflow"}:
                 options[name] = value
             elif value.isdecimal():
