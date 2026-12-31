@@ -184,8 +184,14 @@ async def futures(http: AsyncTransport, symbol: str) -> list[dict]:
 
 
 async def custom_screen(
-    http: AsyncTransport, config: dict, limit: int, offset: int
-) -> list[dict]:
+    http: AsyncTransport,
+    config: dict,
+    limit: int,
+    offset: int,
+    *,
+    record_mode: bool = False,
+) -> tuple[list[dict], int | None]:
+    total = None
     rows: list[dict] = []
     seen: set = set()
     while len(rows) < limit:
@@ -197,13 +203,26 @@ async def custom_screen(
                 host=PUBLIC,
                 auth=True,
                 formatted=False,
+                useRecordsResponse=True if record_mode else None,
                 payload=dict(config, offset=pos, size=size),
             )
         )
-        items = page_rows(page.get("quotes"), page.get("start"), pos, size)
+        items = page_rows(
+            page.get("records" if record_mode else "quotes"),
+            page.get("start"),
+            pos,
+            size,
+        )
         if page.get("count") != len(items):
             raise ResponseError("Incorrect number of screen matches")
+        if "total" in page:
+            total = page_total(page, 0)
         for rank, item in enumerate(items, pos + 1):
+            if record_mode:
+                if not isinstance(item.get("ticker"), str) or not item["ticker"]:
+                    raise ResponseError("Missing screen ticker")
+                rows.append(item)
+                continue
             if (
                 not isinstance(item.get("symbol"), str)
                 or not item["symbol"]
@@ -211,11 +230,11 @@ async def custom_screen(
             ):
                 raise ResponseError("Unexpected screen match")
             rows.append(dict(item, rank=rank))
-        signature = tuple(item["symbol"] for item in items)
+        signature = tuple(item["ticker" if record_mode else "symbol"] for item in items)
         check_progress(seen, signature)
         if not items or offset + len(rows) >= page_total(page, offset + limit):
             break
-    return rows
+    return rows, total
 
 
 async def screen(

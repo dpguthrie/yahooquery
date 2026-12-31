@@ -22,6 +22,8 @@ from .events import AsyncEventHooks, Event, EventHooks
 from .financials import FinancialResult
 from .history import HistoryResult
 from .result import Coverage, Result
+from .screening import Screen, ScreenError, ScreenResult, screen_fields, screen_values
+from .screens import ETF, Equity, MutualFund
 from .transport import ResponseError, SessionError, YahooError
 
 if TYPE_CHECKING:
@@ -37,18 +39,24 @@ def stream_quotes(symbols: Names, *, retries: int = 2) -> QuoteStream:
     return QuoteStream(symbols, retries=retries)
 
 
-__version__ = "3.11.0"
+__version__ = "3.12.0"
 __all__ = [
+    "ETF",
     "AsyncClient",
     "AsyncEventHooks",
     "Client",
     "Coverage",
+    "Equity",
     "Event",
     "EventHooks",
     "FinancialResult",
     "HistoryResult",
+    "MutualFund",
     "ResponseError",
     "Result",
+    "Screen",
+    "ScreenError",
+    "ScreenResult",
     "SessionError",
     "YahooError",
     "financial_metrics",
@@ -57,6 +65,8 @@ __all__ = [
     "metric_parents",
     "predefined_screeners",
     "quote_fields",
+    "screen_fields",
+    "screen_values",
     "screener_fields",
     "screener_schema",
     "stream_quotes",

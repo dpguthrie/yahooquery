@@ -19,7 +19,6 @@ from yahooquery.discovery import (
     MAX_DEPTH,
     LookupType,
     ScreenType,
-    SortField,
     screen_query,
 )
 from yahooquery.fields import METRICS, Template
@@ -373,7 +372,8 @@ def criterion(node: list, depth: int = 1) -> tuple:
 class Screen(Page, Selection):
     """Use a saved screen alone or filter and sort a custom screen.
 
-    Equity sorts include dayvolume and intradaymarketcap. Check meta.warning.
+    Use get_screen_fields for filters and select. Check verified before using
+    a symbol. Percent thresholds use 15 for 15%.
     """
 
     output = Output[Match]
@@ -412,7 +412,23 @@ class Screen(Page, Selection):
         default=None, description="Strict lower bound in shares."
     )
     saved: Label | None = None
-    sort_by: SortField = "ticker"
+    sort_by: Label = "ticker"
+    filters: list[dict] | None = Field(
+        default=None,
+        min_length=1,
+        max_length=MAX_CLAUSES,
+        description=(
+            "AND of {field,op,value}, e.g. "
+            '{"field":"trailing_pe","op":"lt","value":25}. '
+            'Nest {"any":[...]} or {"all":[...]}. Use arrays for in or between.'
+        ),
+    )
+    select: list[Label] | None = Field(
+        default=None,
+        min_length=1,
+        max_length=MAX_CLAUSES,
+        description="Additional screen values with filters. Omit fields.",
+    )
     descending: bool = True
 
     async def fetch(self, client: yq.AsyncClient) -> yq.Result:
@@ -426,6 +442,30 @@ class Screen(Page, Selection):
             return await client.screeners(
                 [self.saved], limit=self.limit, offset=self.offset
             )
+        if self.filters is not None:
+            if self.model_fields_set - {
+                "filters",
+                "asset_type",
+                "select",
+                "sort_by",
+                "descending",
+                "limit",
+                "offset",
+            }:
+                raise ArgumentError(
+                    "Use filters with select, without flat filters, fields or criteria."
+                )
+            screen = yq.Screen.from_filters(self.filters, asset_type=self.asset_type)
+            return await client.screen(
+                screen,
+                sort_by=self.sort_by,
+                fields=self.select,
+                descending=self.descending,
+                limit=self.limit,
+                offset=self.offset,
+            )
+        if self.select is not None:
+            raise ArgumentError("Use select with filters.")
         query = self.query()
         screen_query(query, self.asset_type)
         return await client.screen(
@@ -444,6 +484,8 @@ class Screen(Page, Selection):
         }.get(self.sort_by)
 
     def columns(self):
+        if self.filters is not None:
+            return ["rank", "symbol", "values", "verified", "unverified"]
         columns = super().columns()
         key = self.ranking_field()
         if columns and key and key not in columns:
@@ -452,6 +494,26 @@ class Screen(Page, Selection):
 
     def project(self, result, meta):
         rows = super().project(result, meta)
+        if isinstance(result, yq.ScreenResult):
+            meta.provider_total = result.total
+            if result.has_more is False:
+                meta.next_offset = None
+            if result.unverified:
+                meta.warning = (
+                    "Some rows could not be verified. Check unverified fields."
+                )
+            return [
+                {
+                    "symbol": r["symbol"],
+                    "rank": r["rank"],
+                    "values": {
+                        k: v for k, v in r.items() if k not in ("symbol", "rank")
+                    },
+                    "verified": r["symbol"] not in result.unverified,
+                    "unverified": result.unverified.get(r["symbol"], []),
+                }
+                for r in rows
+            ]
         key = self.ranking_field()
         thresholds = {
             "regularMarketVolume": self.volume_gt,
@@ -535,7 +597,11 @@ TOOLSETS: dict[str, dict[str, type[Request]]] = {
         "get_financial_metric": GetMetric,
         "get_financials": Financials,
     },
-    "screening": {"screen_instruments": Screen},
+    "screening": {
+        "screen_instruments": Screen,
+        "get_screen_fields": research.ScreenFields,
+        "get_screen_values": research.ScreenValues,
+    },
     "research": {
         "get_company_profile": research.Profile,
         "get_key_statistics": research.Statistics,
@@ -566,6 +632,7 @@ TOOLSETS: dict[str, dict[str, type[Request]]] = {
     "discovery": {
         "search_screeners": research.Screeners,
         "get_screen_fields": research.ScreenFields,
+        "get_screen_values": research.ScreenValues,
         "search_fields": research.SearchFields,
         "get_field": research.GetField,
     },

@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from datetime import date, datetime
 from functools import partial
-from typing import Literal, TypeVar, get_args
+from typing import Literal, TypeVar, get_args, overload
 
 from curl_cffi import requests
 
@@ -65,6 +65,7 @@ from .history import (
 )
 from .quotes import QUOTE_SCHEMA, Batch
 from .result import Result, keyed_result
+from .screening import Column, Expression, Screen, ScreenError, ScreenResult
 from .transport import (
     ResponseError,
     SessionError,
@@ -611,25 +612,68 @@ class AsyncClient:
             schema={"metric": str, "sourceDate": date},
         )
 
+    @overload
+    async def screen(
+        self,
+        criteria: Expression | Screen,
+        *conditions: Expression,
+        asset_type: ScreenType | None = None,
+        sort_by: str | Column = "ticker",
+        fields: Sequence[Column | str] | None = None,
+        descending: bool = True,
+        limit: int = 25,
+        offset: int = 0,
+    ) -> ScreenResult: ...
+
+    @overload
     async def screen(
         self,
         criteria: tuple,
         *,
-        asset_type: ScreenType = "equity",
-        sort_by: SortField = "ticker",
+        asset_type: ScreenType | None = None,
+        sort_by: str = "ticker",
         descending: bool = True,
         limit: int = 25,
         offset: int = 0,
-    ) -> Result[list[dict]]:
-        """Rank matches for one custom screen. Use screeners for saved screens."""
+    ) -> Result[list[dict]]: ...
+
+    async def screen(
+        self,
+        criteria: tuple | Expression | Screen,
+        *conditions: Expression,
+        asset_type: ScreenType | None = None,
+        sort_by: str | Column = "ticker",
+        fields: Sequence[Column | str] | None = None,
+        descending: bool = True,
+        limit: int = 25,
+        offset: int = 0,
+    ) -> Result[list[dict]] | ScreenResult:
+        """Run typed filters or legacy tuple criteria."""
         check_page(limit, offset)
+        if type(descending) is not bool:
+            raise ScreenError("descending must be a boolean.")
+        if isinstance(criteria, Expression):
+            criteria = Screen(criteria, *conditions)
+        elif conditions:
+            raise ScreenError("Pass extra conditions only after an expression.")
+        if isinstance(criteria, Screen):
+            if asset_type is not None and asset_type != criteria.asset_type:
+                raise ScreenError("Asset type conflicts with screen fields.")
+            plan = criteria._plan(sort_by, fields, descending)
+            rows, total = await async_endpoints.custom_screen(
+                self._http, plan.payload, limit, offset, record_mode=True
+            )
+            return plan.result(rows, total, offset)
+        if asset_type is None:
+            asset_type = "equity"
         if (
             asset_type not in get_args(ScreenType)
+            or not isinstance(sort_by, str)
             or sort_by not in get_args(SortField)
             or (
                 asset_type != "equity" and sort_by in {"dayvolume", "intradaymarketcap"}
             )
-            or type(descending) is not bool
+            or fields is not None
         ):
             raise ValueError("Invalid screen settings")
         config = dict(
@@ -640,8 +684,9 @@ class AsyncClient:
             userIdType="guid",
             query=screen_query(criteria, asset_type),
         )
+        rows, _ = await async_endpoints.custom_screen(self._http, config, limit, offset)
         return Result(
-            await async_endpoints.custom_screen(self._http, config, limit, offset),
+            rows,
             _schema={"rank": int, "symbol": str, "quoteType": str},
         )
 

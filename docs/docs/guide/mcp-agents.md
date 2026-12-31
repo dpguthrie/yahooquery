@@ -1,6 +1,6 @@
 # Connect your agent to yahooquery
 
-By default each host gets the same nine tools. Enable
+By default each host gets the same eleven tools. Enable
 [optional toolsets](mcp-settings.md#choose-tools) for research, markets,
 discovery, ownership, funds or derivatives. Restart your host after changes. These examples use the local stdio server and
 [uv](https://docs.astral.sh/uv/) to launch the released MCP package. Python 3.11
@@ -14,7 +14,7 @@ For agents that can read the server’s filesystem, enable [temporary results](m
 Add the server to your Codex configuration from the terminal:
 
 ```sh
-codex mcp add yahooquery -- uvx --from 'yahooquery[mcp]==3.11.0' yahooquery-mcp
+codex mcp add yahooquery -- uvx --from 'yahooquery[mcp]==3.12.0' yahooquery-mcp
 codex mcp list
 ```
 
@@ -35,7 +35,7 @@ for configuration and troubleshooting.
 From your project directory:
 
 ```sh
-claude mcp add --transport stdio yahooquery -- uvx --from 'yahooquery[mcp]==3.11.0' yahooquery-mcp
+claude mcp add --transport stdio yahooquery -- uvx --from 'yahooquery[mcp]==3.12.0' yahooquery-mcp
 claude mcp list
 ```
 
@@ -76,7 +76,7 @@ async def main():
         name="yahooquery",
         params={
             "command": "uvx",
-            "args": ["--from", "yahooquery[mcp]==3.11.0", "yahooquery-mcp"],
+            "args": ["--from", "yahooquery[mcp]==3.12.0", "yahooquery-mcp"],
         },
         cache_tools_list=True,
         use_structured_content=True,

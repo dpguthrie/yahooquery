@@ -25,6 +25,8 @@ TOOLS = {
     "get_financial_metric",
     "get_financial_templates",
     "screen_instruments",
+    "get_screen_fields",
+    "get_screen_values",
 }
 
 
@@ -63,6 +65,8 @@ async def test_discovery_and_rejections(finance):
                 "search_financial_metrics",
                 "get_financial_metric",
                 "get_result_page",
+                "get_screen_fields",
+                "get_screen_values",
             }
         )
         assert not tool.annotations.destructive_hint
@@ -640,7 +644,7 @@ async def test_stdio_tool_selection():
         (ServerSettings(tools=("get_financial_metric",)), ["get_financial_metric"]),
         (
             ServerSettings(toolsets=("screening",), overflow="error"),
-            ["screen_instruments"],
+            ["screen_instruments", "get_screen_fields", "get_screen_values"],
         ),
     ],
 )
@@ -682,3 +686,71 @@ def test_invalid_tool_selection(monkeypatch, key, value):
     monkeypatch.setenv(f"YAHOOQUERY_MCP_{key}", value)
     with pytest.raises(ValueError):
         create_server(settings=ServerSettings.from_env())
+
+
+async def test_screen_to_history_workflow(finance):
+    host, client = finance
+    growth = await call(host, "get_screen_fields", query="revenue growth")
+    field = next(x for x in growth["data"] if x["period"] == "ttm")
+    assert field["unit"] == "percent"
+    sector = await call(host, "get_screen_values", field="sector", query="tech")
+    value = sector["data"][0]["value"]
+    assert value == "Technology"
+    filters = [field["example"], dict(field="sector", op="eq", value=value)]
+    client.screen.return_value = yq.ScreenResult(
+        [
+            {"symbol": "A", "rank": 1, "sector": value, "revenue_growth_1y_pct": 20},
+            {"symbol": "B", "rank": 2, "sector": value, "revenue_growth_1y_pct": None},
+        ],
+        total=2,
+        unverified={"B": ["revenue_growth_1y_pct"]},
+    )
+    out = await call(
+        host,
+        "screen_instruments",
+        filters=filters,
+        sort_by=field["field"],
+        limit=2,
+        page_size=1,
+    )
+    assert out["meta"]["provider_total"] == 2 and out["meta"]["warning"]
+    first = out["data"][0]
+    assert first["values"][field["field"]] == 20
+    assert set(first) == {"verified", "symbol", "rank", "unverified", "values"}
+    rest = await call(host, "get_result_page", cursor=out["meta"]["next_cursor"])
+    assert rest["data"][0]["unverified"] == [field["field"]]
+    assert rest["meta"]["next_offset"] is None
+    symbols = [r["symbol"] for r in [first, *rest["data"]] if r["verified"]]
+    client.history.return_value = yq.HistoryResult(
+        yq.Result({"A": []}, {}, "symbol"), "1d"
+    )
+    await call(host, "get_price_history", symbols=symbols)
+    assert client.history.await_args.args[0] == ["A"]
+    client.screen.assert_awaited_once()
+
+
+async def test_screen_filter_corrections(finance):
+    host, client = finance
+    for field, op, value, code in [
+        ("marketcap", "gt", 1, "unknown_field"),
+        ("sector", "gt", 1, "unsupported_operator"),
+        ("region", "eq", "US", "invalid_value"),
+    ]:
+        r = await host.call_tool(
+            "screen_instruments", {"filters": [dict(field=field, op=op, value=value)]}
+        )
+        assert r.is_error
+        details = json.loads(r.content[0].text)
+        assert details["code"] == code
+        assert details.get("example") or "market_cap" in details["suggestions"]
+    filters = [dict(field="region", op="eq", value="us")]
+    for extra in (
+        {"regions": ["us"]},
+        {"criteria": ["region", "eq", "us"]},
+        {"saved": "most_actives"},
+        {"fields": ["name"]},
+    ):
+        assert (
+            await host.call_tool("screen_instruments", {"filters": filters, **extra})
+        ).is_error
+    client.screen.assert_not_called()

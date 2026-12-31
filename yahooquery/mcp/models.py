@@ -168,6 +168,9 @@ class QuoteDetails(Quote):
 
 
 class Match(Quote):
+    values: dict[str, str | float | int | None] | None = None
+    verified: bool | None = None
+    unverified: list[str] | None = None
     rank: int
     market_cap: int | None = None
     regular_market_volume: int | None = None
@@ -253,6 +256,16 @@ class Predicate(Record):
     kind: str
     unit: str
     operators: list[str]
+    category: str | None = None
+    period: str | None = None
+    availability: str | None = None
+    sortable: bool | None = None
+    example: dict | None = None
+
+
+class ScreenValue(Record):
+    value: str
+    label: str
 
 
 class MarketPrice(Quote):
@@ -432,6 +445,7 @@ class Metadata(BaseModel):
     returned_rows: int | None = None
     total_rows: int | None = None
     page_rows: int | None = None
+    provider_total: int | None = None
     has_more: bool | None = None
     next_cursor: str | None = None
     expires_at: AwareDatetime | None = None

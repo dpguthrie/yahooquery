@@ -1,3 +1,4 @@
+import json
 from copy import deepcopy
 
 import pytest
@@ -35,7 +36,7 @@ def test_exact_limits(session, client, limit):
     )
     assert [r["id"] for r in result.data] == list(range(limit))
     requests = session.request.call_args_list[1:]
-    payloads = [call.kwargs["json"] for call in requests]
+    payloads = [json.loads(call.kwargs["data"]) for call in requests]
     assert all(
         c.args == ("POST", "https://query1.finance.yahoo.com/v1/finance/visualization")
         for c in requests
@@ -53,7 +54,7 @@ def test_trade_filters(client, session):
     client.trade_ideas(
         term="Long term", offset=7, limit=1, start="2024-01-01", end="2025-01-01"
     )
-    payload = session.request.call_args.kwargs["json"]
+    payload = json.loads(session.request.call_args.kwargs["data"])
     assert payload["offset"] == 7
     assert payload["entityIdType"] == "trade_idea"
     assert payload["query"]["operands"] == [
@@ -76,7 +77,7 @@ def test_premium_no_fallback(client, session):
     assert session.request.call_count == 4
     call = session.request.call_args
     assert call.args[1].endswith("/premium/visualization")
-    assert call.kwargs["json"]["entityIdType"] == "argus_reports"
+    assert json.loads(call.kwargs["data"])["entityIdType"] == "argus_reports"
 
 
 def test_research_schema(client, session):

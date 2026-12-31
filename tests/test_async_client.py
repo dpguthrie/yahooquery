@@ -1,5 +1,6 @@
 import asyncio
 import inspect
+import json
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock, patch
 
@@ -190,7 +191,7 @@ class TestAsyncClient(IsolatedAsyncioTestCase):
                 return reply(text="token")
             assert kwargs["params"]["crumb"] == "token"
             if method == "POST":
-                offset = kwargs["json"]["offset"]
+                offset = json.loads(kwargs["data"])["offset"]
                 return envelope(
                     "finance",
                     [

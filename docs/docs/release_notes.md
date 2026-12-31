@@ -1,5 +1,12 @@
 # Release Notes
 
+3.12.0
+------
+
+- [Build a custom screen](guide/screening.md) with typed Python expressions on either client. Existing tuple queries keep their quote rows.
+- [Discover fields](api/screen-fields.md), periods, units, operators and sort options offline. Inspect `ScreenResult.verified_symbols` and `unverified` before using the results.
+- [Use MCP filters](guide/mcp.md#screen_instruments) with `select`. The default server adds `get_screen_fields` and `get_screen_values`. For the old positional field list, set `legacy=true` on `get_screen_fields`.
+
 3.11.0
 ------
 

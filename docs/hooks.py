@@ -13,11 +13,12 @@ from packaging.version import Version
 
 from yahooquery import AsyncClient, Client, HistoryResult, Result, __version__
 from yahooquery.constants import COUNTRIES, INTERVALS, MODULES_DICT, PERIODS, SCREENERS
-from yahooquery.discovery import Market
+from yahooquery.discovery import Market, ScreenType
 from yahooquery.fields import FINANCIAL_FIELDS, METRICS, TEMPLATES
 from yahooquery.financials import Frequency, Statement, frequencies
 from yahooquery.history import HistoryEvent
 from yahooquery.result import Layout
+from yahooquery.screening import screen_fields
 
 VERSION = Version(__version__).base_version
 REFERENCE = yaml.safe_load(Path(__file__).with_name("reference.yml").read_text())
@@ -34,8 +35,7 @@ OPTIONS = {
     "interval": choices(INTERVALS),
     "events": choices(get_args(HistoryEvent)),
     "asset_type": choices(get_args(get_type_hints(Client.lookup)["asset_type"])),
-    "screen.asset_type": choices(get_args(get_type_hints(Client.screen)["asset_type"])),
-    "sort_by": choices(get_args(get_type_hints(Client.screen)["sort_by"])),
+    "screen.asset_type": choices(get_args(ScreenType)),
     "market_status.market": choices(sorted(c["region"] for c in COUNTRIES.values())),
     "market_summary.market": choices(get_args(Market)),
     "field": choices(get_args(get_type_hints(HistoryResult.prices)["field"])),
@@ -58,7 +58,7 @@ OPTIONS = {
 
 EXAMPLES = {
     "shares_outstanding": '"AAPL", start="2025-01-01"',
-    "screen": '("region", "eq", "us"), limit=5',
+    "screen": 'yq.Equity.region == "us", yq.Equity.market_cap > 1e10, limit=5',
     "market_status": 'market="GB"',
     "market_summary": 'market="EUROPE"',
     "resolve_isin": '"US0378331005"',
@@ -113,6 +113,14 @@ def display_type(annotation):
     return kind.replace(" | ", " or ")
 
 
+def _default(param):
+    if param.kind == inspect.Parameter.VAR_POSITIONAL:
+        return "Optional"
+    if param.default is inspect.Parameter.empty:
+        return "Required"
+    return f"`{param.default!r}`"
+
+
 def argument_table(method, signature):
     if not signature.parameters:
         return "No arguments."
@@ -149,11 +157,7 @@ def argument_table(method, signature):
                 options += " Use a comma- or space-separated string or an iterable."
         elif name.endswith("_count"):
             options = "Non-negative integer."
-        default = (
-            "Required"
-            if param.default is inspect.Parameter.empty
-            else f"`{param.default!r}`"
-        )
+        default = _default(param)
         variable = getattr(param.default, "variable", None)
         if variable:
             default += f" (env `{variable}`)"
@@ -333,8 +337,10 @@ def on_files(files, config):
         "## Local catalogs",
         "Use `yq.financial_metrics()`, `yq.metric_info()`, `yq.metric_parents()`, "
         "`yq.metric_children()`, `yq.summary_modules()`, `yq.quote_fields()`, "
-        "`yq.predefined_screeners()`, `yq.screener_fields()` and "
-        "`yq.screener_schema()` without a client. "
+        "`yq.predefined_screeners()`, `yq.screener_fields()`, "
+        "`yq.screener_schema()`, `yq.screen_fields()` and `yq.screen_values()` "
+        "without a client. "
+        "See [typed fields](api/screen-fields.md). "
         "See [catalog reference](guide/discovery.md#explore-names-offline).",
         "## Summary modules",
         choices(sorted(MODULES_DICT)),
@@ -413,9 +419,44 @@ def on_files(files, config):
             for name, screen in sorted(SCREENERS.items())
         ),
     )
+    catalog = [
+        "# Custom screen fields",
+        "Use a public field in [screen()](screen.md) by attribute or in MCP "
+        "filters by name. Percent values use 15 for 15%. TTM means trailing "
+        "12 months. A blank period means the catalog does not assign one. "
+        "Listing units may differ across exchanges. See [discovery and "
+        "verification](../guide/screening.md). Only public fields can be selected. "
+        "An empty operator list means projection only for public fields.",
+    ]
+    for asset, namespace in (
+        ("equity", "Equity"),
+        ("etf", "ETF"),
+        ("mutualfund", "MutualFund"),
+    ):
+        catalog.append(f"## yq.{namespace} (`{asset}`)")
+        rows = [
+            "| Field | Category | Type | Unit | Period | Operators "
+            "| Sort | Access | Example value |",
+            "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+        ]
+        for item in sorted(
+            screen_fields(asset, include_unavailable=True), key=lambda x: x["field"]
+        ):
+            example = item["example"]
+            value = f"`{example['value']!r}`" if example else ""
+            rows.append(
+                f"| `{item['field']}` | {item['category']} | {item['kind']} | "
+                f"{item['unit']} | {item['period'] or ''} | "
+                f"{choices(item['operators'])} | "
+                f"{'yes' if item['sortable'] else 'no'} | "
+                f"{item['availability']} | {value} |"
+            )
+        catalog.append("\n".join(rows))
+    add("api/screen-fields.md", "\n\n".join(catalog))
     navigation.extend(
         [
             {"Financial metrics": "api/metrics.md"},
+            {"Custom screen fields": "api/screen-fields.md"},
             {"Predefined screens": "api/screens.md"},
         ]
     )

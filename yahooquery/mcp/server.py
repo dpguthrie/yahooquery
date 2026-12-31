@@ -135,9 +135,12 @@ async def invoke(
         if op and field in op.tool.model_fields:
             message = f"Invalid {field}: {issue['msg']}"
         return error(message), "validation"
-    except (ArgumentError, LimitError) as exc:
+    except (ArgumentError, LimitError, yq.ScreenError) as exc:
         category = "limit" if isinstance(exc, LimitError) else "validation"
-        return error(str(exc)), category
+        message = str(exc)
+        if isinstance(exc, yq.ScreenError):
+            message = json.dumps({"message": message, **exc.details})
+        return error(message), category
     except yq.YahooError as exc:
         return error(failure(exc).message), "upstream"
     except ValueError:

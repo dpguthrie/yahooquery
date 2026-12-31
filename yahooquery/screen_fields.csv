@@ -1,0 +1,227 @@
+asset,name,id,key,category,unit,period,operators,sortable,availability,aliases,provider_sortable
+equity,morningstar_economic_moat,morningstar_economic_moat,morningstarEconomicMoatRating,morningstar_rating,unknown,,,0,premium,,1
+equity,morningstar_fair_value,morningstar_fair_value,morningstarFairValue,morningstar_rating,unknown,,,0,premium,,1
+equity,morningstar_last_close_price_to_fair_value,morningstar_last_close_price_to_fair_value,morningstarLastClosePriceToFairValue,morningstar_rating,unknown,,,0,premium,,1
+equity,morningstar_moat_trend,morningstar_moat_trend,morningstarMoatTrendRating,morningstar_rating,unknown,,,0,premium,,1
+equity,morningstar_previous_rating,morningstar_previous_rating,morningstarPreviousRating,morningstar_rating,unknown,,,0,premium,,1
+equity,morningstar_rating,morningstar_rating,morningstarCurrentRating,morningstar_rating,unknown,,,0,premium,,1
+equity,morningstar_rating_change,morningstar_rating_change,morningstarRatingChange,morningstar_rating,unknown,,,0,premium,,1
+equity,morningstar_rating_updated_time,morningstar_rating_updated_time,morningstarRatingUpdatedTime,morningstar_rating,unknown,,,0,premium,,1
+equity,morningstar_stewardship,morningstar_stewardship,morningstarStewardshipRating,morningstar_rating,unknown,,,0,premium,,1
+equity,morningstar_uncertainty,morningstar_uncertainty,morningstarUncertaintyRating,morningstar_rating,unknown,,,0,premium,,1
+equity,earnings_consistency,earnings_consistency,earningsConsistency,fair_value,unknown,,,0,premium,,1
+equity,estimated_earnings_growth,estimated_earnings_growth,estimatedEarningsGrowth,fair_value,unknown,,,0,premium,,1
+equity,estimated_revenue_growth,estimated_revenue_growth,estimatedRevenueGrowth,fair_value,unknown,,,0,premium,,1
+equity,fair_value,fair_value,fairValue,fair_value,unknown,,,0,premium,,1
+equity,revenue_consistency,revenue_consistency,revenueConsistency,fair_value,unknown,,,0,premium,,1
+equity,ror_percent,ror_percent,rorPercent,fair_value,unknown,,,0,premium,,1
+equity,trading_central_last_close_price_to_fair_value,trading_central_last_close_price_to_fair_value,lastClosePriceToFairValue,fair_value,unknown,,,0,premium,,1
+equity,value_description,value_description,valueDescription,fair_value,unknown,,,0,premium,,1
+equity,years_of_consecutive_positive_eps,years_of_consecutive_positive_eps,yearsOfConsecutivePositiveEps,fair_value,unknown,,,0,premium,,1
+equity,beta,beta,beta,market,ratio,,gt lt between,1,public,,1
+equity,name,companyshortname,companyName,market,text,,,0,public,,1
+equity,exchange,exchange,exchange,market,text,,eq in,0,public,,1
+equity,fifty_two_week_range,fifty_two_week_range,fiftyTwoWeekRange,market,unknown,,,0,unverified,,0
+equity,industry,industry,industry,market,text,,eq in,0,public,,1
+equity,market_cap,intradaymarketcap,marketCap,market,listing units,,gt lt between,1,public,capitalization size,1
+equity,region,region,region,market,text,,eq in,0,public,,1
+equity,sector,sector,sector,market,text,,eq in,0,public,,1
+equity,symbol,ticker,ticker,market,text,,eq in,1,public,,1
+equity,close_price,eodprice,eodPrice,price,listing units,,gt lt between,1,public,,1
+equity,price_change_52w_pct,fiftytwowkpercentchange,fiftyTwoWeekChangePercent,price,percent,,gt lt between,1,public,,1
+equity,full_day_change,full_day_change,fulldayChange,price,listing units,,gt lt between,1,public,,1
+equity,full_day_change_pct,full_day_change_percent,fulldayChangePercent,price,percent,,gt lt between,1,public,,1
+equity,full_day_price,full_day_price,fulldayPrice,price,listing units,,gt lt between,1,public,,1
+equity,price,intradayprice,regularMarketPrice,price,listing units,,gt lt between eq,1,public,,1
+equity,price_change,intradaypricechange,regularMarketChange,price,listing units,,gt lt between,1,public,,1
+equity,high_52w,lastclose52weekhigh.lasttwelvemonths,lastClose52WeekHighLtm,price,listing units,ttm,gt lt between,1,public,,1
+equity,low_52w,lastclose52weeklow.lasttwelvemonths,lastClose52WeekLowLtm,price,listing units,ttm,gt lt between,1,public,,1
+equity,market_cap_last_close,lastclosemarketcap.lasttwelvemonths,lastCloseMarketCapLtm,price,listing units,ttm,gt lt between,1,public,,1
+equity,price_change_pct,percentchange,regularMarketChangePercent,price,percent,,gt lt between,1,public,,1
+equity,avg_volume_3m,avgdailyvol3m,avgDailyVol3m,volume,shares,,gt lt between,1,public,,1
+equity,volume,dayvolume,regularMarketVolume,volume,shares,,gt lt between,1,public,,1
+equity,volume_last_close,eodvolume,eodVolume,volume,shares,,gt lt between,1,public,,1
+equity,insider_ownership_pct,pctheldinsider,percentOfSharesOutHeldByInsider,volume,percent,,gt lt between,1,public,,1
+equity,institutional_ownership_pct,pctheldinst,percentOfSharesOutHeldByInstitutions,volume,percent,,gt lt between,1,public,,1
+equity,relative_volume_1d,relative_volume_1day,relativeVolume1Day,volume,ratio,,gt lt between,1,public,,1
+equity,days_to_cover,days_to_cover_short.value,daysToCoverShort,short_interest,days,,gt lt between,1,public,,1
+equity,short_interest,short_interest.value,shortInterest,short_interest,shares,,gt lt between,1,public,,1
+equity,short_interest_change_pct,short_interest_percentage_change.value,shortInterestPercentageChange,short_interest,percent,,gt lt between,1,public,,1
+equity,short_float_pct,short_percentage_of_float.value,shortPercentageOfFloat,short_interest,percent,,gt lt between,1,public,,1
+equity,short_shares_pct,short_percentage_of_shares_outstanding.value,shortPercentageOfSharesOutstanding,short_interest,percent,,gt lt between,1,public,,1
+equity,book_value_per_share,bookvalueshare.lasttwelvemonths,bookValueShareLtm,valuation,reported currency,ttm,gt lt between,1,public,,1
+equity,price_to_sales,lastclosemarketcaptotalrevenue.lasttwelvemonths,priceSalesRatioLtm,valuation,ratio,ttm,gt lt between,1,public,p/s ps,1
+equity,price_to_book,lastclosepricebookvalue.lasttwelvemonths,lastClosePriceBookValueLtm,valuation,ratio,ttm,gt lt between,1,public,p/b pb,1
+equity,pe_last_close,lastclosepriceearnings.lasttwelvemonths,lastClosePriceEarningsRatioLtm,valuation,ratio,ttm,gt lt between,1,public,,1
+equity,price_to_tangible_book,lastclosepricetangiblebookvalue.lasttwelvemonths,lastClosePriceTangibleBookValueLtm,valuation,ratio,ttm,gt lt between,1,public,,1
+equity,ev_to_revenue,lastclosetevtotalrevenue.lasttwelvemonths,lastCloseTevTotalRevenueLtm,valuation,ratio,ttm,gt lt between,1,public,,1
+equity,peg_5y,pegratio_5y,pegRatio5Yr,valuation,ratio,,gt lt between,1,public,,1
+equity,trailing_pe,peratio.lasttwelvemonths,peRatioLtm,valuation,ratio,ttm,gt lt between,1,public,p/e pe price earnings,1
+equity,price_to_book_quarterly,pricebookratio.quarterly,priceBookRatioQuarterly,valuation,ratio,quarterly,gt lt between,1,public,,1
+equity,dividend_growth_years,consecutive_years_of_dividend_growth_count,consecutiveYearsOfDividendGrowthCount,profitability,years,,gt lt between,1,public,,1
+equity,financial_currency,financialCurrency,financialCurrency,profitability,text,,,0,public,,1
+equity,forward_dividend_per_share,forward_dividend_per_share,forwardDividendPerShare,profitability,reported currency,,gt lt between,1,public,,1
+equity,forward_dividend_yield_pct,forward_dividend_yield,forwardDividendYieldPercent,profitability,percent,,gt lt between,1,public,,1
+equity,net_income_per_employee_annual,net_income_per_employee_annual,netIncomePerEmployeeAnnual,profitability,reported currency,annual,gt lt between,1,public,,1
+equity,net_income_per_employee_annual_market_currency,net_income_per_employee_annual_market_currency,netIncomePerEmployeeAnnualMarketCurrency,profitability,listing units,annual,gt lt between,1,public,,1
+equity,currency,quotesCurrency,quotesCurrency,profitability,text,,,0,public,,1
+equity,return_on_assets_pct,returnonassets.lasttwelvemonths,returnOnAssetsPercentLtm,profitability,percent,ttm,gt lt between,1,public,roa,1
+equity,return_on_equity_pct,returnonequity.lasttwelvemonths,returnOnEquityPercentLtm,profitability,percent,ttm,gt lt between,1,public,roe,1
+equity,return_on_total_capital_pct,returnontotalcapital.lasttwelvemonths,returnOnTotalCapitalLtm,profitability,percent,ttm,gt lt between,1,public,,1
+equity,total_revenue_per_employee_annual,total_revenue_per_employee_annual,totalRevenuePerEmployeeAnnual,profitability,reported currency,annual,gt lt between,1,public,,1
+equity,total_revenue_per_employee_annual_market_currency,total_revenue_per_employee_annual_market_currency,totalRevenuePerEmployeeAnnualMarketCurrency,profitability,listing units,annual,gt lt between,1,public,,1
+equity,ebitda_interest_coverage,ebitdainterestexpense.lasttwelvemonths,ebitdaInterestExpenseLtm,debt,ratio,ttm,gt lt between,1,public,,1
+equity,ebit_interest_coverage,ebitinterestexpense.lasttwelvemonths,ebitInterestExpenseLtm,debt,ratio,ttm,gt lt between,1,public,,1
+equity,ev_to_ebit,lastclosetevebit.lasttwelvemonths,lastCloseTevEbitLtm,debt,ratio,ttm,gt lt between,1,public,,1
+equity,ev_to_ebitda,lastclosetevebitda.lasttwelvemonths,lastCloseTevEbitdaLtm,debt,ratio,ttm,gt lt between,1,public,enterprise value,1
+equity,long_term_debt_to_equity_pct,ltdebtequity.lasttwelvemonths,longTermDebtEquityPercentLtm,debt,percent,ttm,gt lt between,1,public,,1
+equity,net_debt_to_ebitda,netdebtebitda.lasttwelvemonths,netDebtEbitdaLtm,debt,ratio,ttm,gt lt between,1,public,,1
+equity,debt_to_ebitda,totaldebtebitda.lasttwelvemonths,totalDebtEbitdaLtm,debt,ratio,ttm,gt lt between,1,public,,1
+equity,debt_to_equity_pct,totaldebtequity.lasttwelvemonths,totalDebtEquityPercentLtm,debt,percent,ttm,gt lt between,1,public,,1
+equity,altman_z_score,altmanzscoreusingtheaveragestockinformationforaperiod.lasttwelvemonths,altmanZScoreLtm,liquidity,ratio,ttm,gt lt between,1,public,,1
+equity,current_ratio,currentratio.lasttwelvemonths,currentRatioLtm,liquidity,ratio,ttm,gt lt between,1,public,,1
+equity,operating_cash_flow_ratio,operatingcashflowtocurrentliabilities.lasttwelvemonths,operatingCashFlowToCurrentLiabilitiesLtm,liquidity,ratio,ttm,gt lt between,1,public,,1
+equity,quick_ratio,quickratio.lasttwelvemonths,quickRatioLtm,liquidity,ratio,ttm,gt lt between,1,public,,1
+equity,basic_eps_continuing,basicepscontinuingoperations.lasttwelvemonths,basicEpsContinuingOperationsLtm,income,reported currency,ttm,gt lt between,1,public,,1
+equity,diluted_eps_growth_1y_pct,dilutedeps1yrgrowth.lasttwelvemonths,dilutedEps1YrGrowthPercentLtm,income,percent,ttm,gt lt between,1,public,,1
+equity,diluted_eps_continuing,dilutedepscontinuingoperations.lasttwelvemonths,dilutedEpsContinuingOperationsLtm,income,reported currency,ttm,gt lt between,1,public,,1
+equity,ebit,ebit.lasttwelvemonths,ebitLtm,income,reported currency,ttm,gt lt between,1,public,,1
+equity,ebitda,ebitda.lasttwelvemonths,ebitdaLtm,income,reported currency,ttm,gt lt between,1,public,,1
+equity,ebitda_growth_1y_pct,ebitda1yrgrowth.lasttwelvemonths,ebitda1YrGrowthPercentLtm,income,percent,ttm,gt lt between,1,public,,1
+equity,ebitda_margin_pct,ebitdamargin.lasttwelvemonths,ebitdaMarginPercentLtm,income,percent,ttm,gt lt between,1,public,,1
+equity,eps_growth_1y_pct,epsgrowth.lasttwelvemonths,epsGrowthPercentLtm,income,percent,ttm,gt lt between,1,public,,1
+equity,gross_profit,grossprofit.lasttwelvemonths,grossProfitLtm,income,reported currency,ttm,gt lt between,1,public,,1
+equity,gross_margin_pct,grossprofitmargin.lasttwelvemonths,grossProfitMarginPercentLtm,income,percent,ttm,gt lt between,1,public,,1
+equity,basic_eps,netepsbasic.lasttwelvemonths,netEpsBasicLtm,income,reported currency,ttm,gt lt between,1,public,,1
+equity,diluted_eps,netepsdiluted.lasttwelvemonths,netEpsDilutedLtm,income,reported currency,ttm,gt lt between,1,public,,1
+equity,net_income_growth_1y_pct,netincome1yrgrowth.lasttwelvemonths,netIncome1YrGrowthPercentLtm,income,percent,ttm,gt lt between,1,public,,1
+equity,net_income_annual,netincomeis.annual,netIncomeIsAnnual,income,reported currency,annual,gt lt between,1,public,,1
+equity,net_income,netincomeis.lasttwelvemonths,netIncomeIsLtm,income,reported currency,ttm,gt lt between,1,public,,1
+equity,net_income_annual_market_currency,netincomeismarketcurrency.annual,netIncomeIsAnnualMarketCurrency,income,listing units,annual,gt lt between,1,public,,1
+equity,net_margin_pct,netincomemargin.lasttwelvemonths,netIncomeMarginPercentLtm,income,percent,ttm,gt lt between,1,public,,1
+equity,operating_income,operatingincome.lasttwelvemonths,operatingIncomeLtm,income,reported currency,ttm,gt lt between,1,public,,1
+equity,quarterly_revenue_growth_yoy_pct,quarterlyrevenuegrowth.quarterly,revenueGrowthPercentYoYQuarterly,income,percent,quarterly,gt lt between,1,public,sales growth year over year,1
+equity,revenue_annual_market_currency,total_revenue_market_currency.annual,totalRevenueAnnualMarketCurrency,income,listing units,annual,gt lt between,1,public,,1
+equity,revenue_annual,totalrevenues.annual,totalRevenueAnnual,income,reported currency,annual,gt lt between,1,public,,1
+equity,revenue,totalrevenues.lasttwelvemonths,totalRevenueLtm,income,reported currency,ttm,gt lt between,1,public,,1
+equity,revenue_growth_1y_pct,totalrevenues1yrgrowth.lasttwelvemonths,totalRevenue1YrGrowthPercentLtm,income,percent,ttm,gt lt between,1,public,sales growth annual,1
+equity,cash_on_hand_quarterly,cash_on_hand_quarterly,cashOnHandQuarterly,balance_sheet,reported currency,quarterly,gt lt between,1,public,,1
+equity,cash_on_hand_quarterly_market_currency,cash_on_hand_quarterly_market_currency,cashOnHandQuarterlyMarketCurrency,balance_sheet,listing units,quarterly,gt lt between,1,public,,1
+equity,total_assets,totalassets.lasttwelvemonths,totalAssetsLtm,balance_sheet,reported currency,ttm,gt lt between,1,public,,1
+equity,cash_and_short_term_investments,totalcashandshortterminvestments.lasttwelvemonths,totalCashAndShortTermInvestmentsLtm,balance_sheet,reported currency,ttm,gt lt between,1,public,,1
+equity,common_equity,totalcommonequity.lasttwelvemonths,totalCommonEquityLtm,balance_sheet,reported currency,ttm,gt lt between,1,public,,1
+equity,common_shares_outstanding,totalcommonsharesoutstanding.lasttwelvemonths,totalCommonSharesOutstandingLtm,balance_sheet,shares,ttm,gt lt between,1,public,,1
+equity,current_assets,totalcurrentassets.lasttwelvemonths,totalCurrentAssetsLtm,balance_sheet,reported currency,ttm,gt lt between,1,public,,1
+equity,current_liabilities,totalcurrentliabilities.lasttwelvemonths,totalCurrentLiabilitiesLtm,balance_sheet,reported currency,ttm,gt lt between,1,public,,1
+equity,total_debt,totaldebt.lasttwelvemonths,totalDebtLtm,balance_sheet,reported currency,ttm,gt lt between,1,public,,1
+equity,total_equity,totalequity.lasttwelvemonths,totalEquityLtm,balance_sheet,reported currency,ttm,gt lt between,1,public,,1
+equity,shares_outstanding,totalsharesoutstanding,totalSharesOutstanding,balance_sheet,shares,,gt lt between,1,public,,1
+equity,capital_expenditure,capitalexpenditure.lasttwelvemonths,capitalExpenditureLtm,cash_flow,reported currency,ttm,gt lt between,1,public,,1
+equity,operating_cash_flow,cashfromoperations.lasttwelvemonths,cashFromOperationsLtm,cash_flow,reported currency,ttm,gt lt between,1,public,,1
+equity,operating_cash_flow_growth_1y_pct,cashfromoperations1yrgrowth.lasttwelvemonths,cashFromOperations1YrGrowthPercentLtm,cash_flow,percent,ttm,gt lt between,1,public,,1
+equity,dividend_per_share,dividendpershare.lasttwelvemonths,dividendPerShareLtm,cash_flow,reported currency,ttm,gt lt between,1,public,,1
+equity,levered_free_cash_flow,leveredfreecashflow.lasttwelvemonths,leveredFreeCashFlowLtm,cash_flow,reported currency,ttm,gt lt between,1,public,,1
+equity,levered_free_cash_flow_growth_1y_pct,leveredfreecashflow1yrgrowth.lasttwelvemonths,leveredFreeCashFlow1YrGrowthPercentLtm,cash_flow,percent,ttm,gt lt between,1,public,,1
+equity,unlevered_free_cash_flow,unleveredfreecashflow.lasttwelvemonths,unleveredFreeCashFlowLtm,cash_flow,reported currency,ttm,gt lt between,1,public,,1
+equity,environmental_score,environmental_score,environmentalScore,esg,number,,gt lt between,1,public,,1
+equity,esg_score,esg_score,esgScore,esg,number,,gt lt between,1,public,,1
+equity,governance_score,governance_score,governanceScore,esg,number,,gt lt between,1,public,,1
+equity,highest_controversy,highest_controversy,highestControversy,esg,number,,gt lt between,0,public,,1
+equity,peer_group,peer_group,peerGroup,esg,text,,eq in,0,public,,1
+equity,social_score,social_score,socialScore,esg,number,,gt lt between,1,public,,1
+equity,all_time_high_date,all_time_high.datetime,allTimeHighDateTime,technical,unknown,,,0,unverified,,1
+equity,all_time_high,all_time_high.value,allTimeHighPrice,technical,listing units,,gt lt between,1,public,,1
+equity,price_signal_fifty_two_wk_high,price_signal_fifty_two_wk_high.datetime,priceSignalsFiftyTwoWeekHighDateTime,technical,unknown,,,0,unverified,,1
+equity,price_signal_fifty_two_wk_low,price_signal_fifty_two_wk_low.datetime,priceSignalsFiftyTwoWeekLowDateTime,technical,unknown,,,0,unverified,,1
+equity,rsi_14d,relative_strength_index_14day,relativeStrengthIndex14Day,technical,number,,gt lt between,1,public,relative strength index,1
+equity,change_in_number_of_institutional_holders,change_in_number_of_institutional_holders,changeInNumOfInstitutionalHolders,institutional_interest,unknown,,,0,premium,,1
+equity,change_in_shares_held_by_funds,change_in_shares_held_by_funds,changeInSharesHeldByInstitutions,institutional_interest,unknown,,,0,premium,,1
+equity,holders_fund_types,holders_fund_types,holdersFundTypes,institutional_interest,unknown,,,0,premium,,1
+equity,latest_holdings_report_date,latest_holdings_report_date,lastReportDate,institutional_interest,unknown,,,0,premium,,1
+equity,number_of_institutional_buyers,number_of_institutional_buyers,numOfInstitutionalBuyers,institutional_interest,unknown,,,0,premium,,1
+equity,number_of_institutional_holders,number_of_institutional_holders,numOfInstitutionalHolders,institutional_interest,unknown,,,0,premium,,1
+equity,number_of_institutional_sellers,number_of_institutional_sellers,numOfInstitutionalSellers,institutional_interest,unknown,,,0,premium,,1
+equity,percent_change_in_number_of_institutional_holders,percent_change_in_number_of_institutional_holders,percentChangeInNumOfInstitutionalHolders,institutional_interest,unknown,,,0,premium,,1
+equity,percent_change_in_shares_held_by_funds,percent_change_in_shares_held_by_funds,percentChangeInSharesHeldByInstitutions,institutional_interest,unknown,,,0,premium,,1
+equity,percent_in_funds_holding,percent_in_funds_holding,numOfInstitutionalHoldersPercent,institutional_interest,unknown,,,0,premium,,1
+equity,percent_in_top_ten_holdings,percent_in_top_ten_holdings,percentInTopTenHoldingsOfInstitutions,institutional_interest,unknown,,,0,premium,,1
+equity,percent_of_shares_outstanding_bought_by_institutions,percent_of_shares_outstanding_bought_by_institutions,percentOfSharesOutBoughtByInstitutions,institutional_interest,unknown,,,0,premium,,1
+equity,percent_of_shares_outstanding_sold_by_institutions,percent_of_shares_outstanding_sold_by_institutions,percentOfSharesOutSoldByInstitutions,institutional_interest,unknown,,,0,premium,,1
+equity,shares_bought_by_funds,shares_bought_by_funds,numOfSharesBoughtByInstitutions,institutional_interest,unknown,,,0,premium,,1
+equity,shares_sold_by_funds,shares_sold_by_funds,numOfSharesSoldByInstitutions,institutional_interest,unknown,,,0,premium,,1
+equity,top_fund_holder_names,top_fund_holder_names,topFundNames,institutional_interest,unknown,,,0,premium,,1
+equity,dividend_yield_pct,dividendyield,dividendYieldPercent,ratios,percent,,gt lt between,1,public,income,1
+equity,indices,indices,indices,indices,unknown,,,0,unverified,,1
+equity,employees,fulltimeemployees.annual,fullTimeEmployees,workforce,people,annual,gt lt between,1,public,,1
+etf,avg_volume_3m,avgdailyvol3m,avgDailyVol3m,fund,shares,,gt lt between,1,public,,1
+etf,category,categoryname,morningstarCategoryName,fund,text,,eq in,0,public,,1
+etf,name,companyshortname,companyName,fund,text,,,0,public,,1
+etf,volume,dayvolume,regularMarketVolume,fund,shares,,gt lt between,1,public,,1
+etf,close_price,eodprice,eodPrice,fund,listing units,,gt lt between,1,public,,1
+etf,volume_last_close,eodvolume,eodVolume,fund,shares,,gt lt between,1,public,,1
+etf,exchange,exchange,exchange,fund,text,,eq in,0,public,,1
+etf,moving_average_50d,fiftydaymovingavg,fiftyDayMovingAvg,fund,listing units,,gt lt between,1,public,,1
+etf,price_change_52w_pct,fiftytwowkpercentchange,fiftyTwoWeekChangePercent,fund,percent,,gt lt between,1,public,,1
+etf,full_day_change,full_day_change,fulldayChange,fund,listing units,,gt lt between,1,public,,1
+etf,full_day_change_pct,full_day_change_percent,fulldayChangePercent,fund,percent,,gt lt between,1,public,,1
+etf,full_day_price,full_day_price,fulldayPrice,fund,listing units,,gt lt between,1,public,,1
+etf,fund_family,fundfamilyname,fundFamilyName,fund,text,,eq in,0,public,,1
+etf,net_assets,fundnetassets,fundNetAssets,fund,listing units,,gt lt between,1,public,aum assets under management,1
+etf,initial_investment,initialinvestment,initialInvestment,fund,listing units,,gt lt between,1,public,,1
+etf,price,intradayprice,regularMarketPrice,fund,listing units,,gt lt between,1,public,,1
+etf,price_change,intradaypricechange,regularMarketChange,fund,listing units,,gt lt between,1,public,,1
+etf,market_cap_long,marketcapitalvaluelong,marketCapValueLong,fund,provider units,,gt lt between,1,public,,1
+etf,price_change_pct,percentchange,regularMarketChangePercent,fund,percent,,gt lt between,1,public,,1
+etf,primary_sector,primary_sector,primarySector,fund,text,,eq in,0,public,,1
+etf,region,region,region,fund,text,,eq in,0,public,,1
+etf,symbol,ticker,ticker,fund,text,,eq in,1,public,,1
+etf,moving_average_200d,twohundreddaymovingavg,twoHundredDayMovingAvg,fund,listing units,,gt lt between,1,public,,1
+etf,gross_expense_ratio_pct,annualreportgrossexpenseratio,grossExpenseRatio,ratios,percent,annual,gt lt between,1,public,fees cost,1
+etf,net_expense_ratio_pct,annualreportnetexpenseratio,netExpenseRatio,ratios,percent,annual,gt lt between eq,1,public,fees cost,1
+etf,turnover_pct,turnoverratio,turnoverRatio,ratios,percent,,gt lt between,1,public,,1
+etf,return_1y_pct,annualreturnnavy1,annualReturnNavY1,performance,percent,annual,gt lt between,1,public,,1
+etf,category_rank_1y,annualreturnnavy1categoryrank,annualReturnNavY1CategoryRank,performance,number,annual,gt lt between,0,public,,1
+etf,return_3y_pct,annualreturnnavy3,annualReturnNavY3,performance,percent,annual,gt lt between,1,public,,1
+etf,return_5y_pct,annualreturnnavy5,annualReturnNavY5,performance,percent,annual,gt lt between,1,public,,1
+etf,quarter_end_return_ytd_pct,quarterendtrailingreturnytd,quarterEndTrailingReturnYTD,performance,percent,,gt lt between,1,public,,1
+etf,return_3m_pct,trailing_3m_return,trailing3mReturn,performance,percent,,gt lt between,1,public,,1
+etf,return_ytd_pct,trailing_ytd_return,trailingYtdReturn,performance,percent,,gt lt between,1,public,,1
+etf,performance_rating,performanceratingoverall,performanceRatingOverall,analyst_rating,number,,gt lt between eq,0,public,,1
+etf,risk_rating,riskratingoverall,riskRatingOverall,analyst_rating,number,,gt lt between eq,0,public,,1
+etf,fifty_two_week_range,fifty_two_week_range,fiftyTwoWeekRange,market,unknown,,,0,unverified,,0
+mutualfund,category,categoryname,morningstarCategoryName,fund,text,,eq in,0,public,,1
+mutualfund,name,companyshortname,companyName,fund,text,,,0,public,,1
+mutualfund,close_price,eodprice,eodPrice,fund,listing units,,gt lt between,1,public,,1
+mutualfund,exchange,exchange,exchange,fund,text,,eq in,0,public,,1
+mutualfund,moving_average_50d,fiftydaymovingavg,fiftyDayMovingAvg,fund,listing units,,gt lt between,1,public,,1
+mutualfund,price_change_52w_pct,fiftytwowkpercentchange,fiftyTwoWeekChangePercent,fund,percent,,gt lt between,1,public,,1
+mutualfund,full_day_change,full_day_change,fulldayChange,fund,listing units,,gt lt between,1,public,,1
+mutualfund,full_day_change_pct,full_day_change_percent,fulldayChangePercent,fund,percent,,gt lt between,1,public,,1
+mutualfund,full_day_price,full_day_price,fulldayPrice,fund,listing units,,gt lt between,1,public,,1
+mutualfund,fund_family,fundfamilyname,fundFamilyName,fund,text,,eq in,0,public,,1
+mutualfund,net_assets,fundnetassets,fundNetAssets,fund,listing units,,gt lt between,1,public,aum assets under management,1
+mutualfund,initial_investment,initialinvestment,initialInvestment,fund,listing units,,gt lt between,1,public,,1
+mutualfund,price,intradayprice,regularMarketPrice,fund,listing units,,gt lt between eq,1,public,,1
+mutualfund,price_change,intradaypricechange,regularMarketChange,fund,listing units,,gt lt between,1,public,,1
+mutualfund,market_cap_long,marketcapitalvaluelong,marketCapValueLong,fund,provider units,,gt lt between,1,public,,1
+mutualfund,price_change_pct,percentchange,regularMarketChangePercent,fund,percent,,gt lt between,1,public,,1
+mutualfund,primary_sector,primary_sector,primarySector,fund,text,,eq in,0,public,,1
+mutualfund,region,region,region,fund,text,,eq in,0,public,,1
+mutualfund,symbol,ticker,ticker,fund,text,,eq in,1,public,,1
+mutualfund,moving_average_200d,twohundreddaymovingavg,twoHundredDayMovingAvg,fund,listing units,,gt lt between,1,public,,1
+mutualfund,gross_expense_ratio_pct,annualreportgrossexpenseratio,grossExpenseRatio,ratios,percent,annual,gt lt between,1,public,fees cost,1
+mutualfund,net_expense_ratio_pct,annualreportnetexpenseratio,netExpenseRatio,ratios,percent,annual,gt lt between eq,1,public,fees cost,1
+mutualfund,turnover_pct,turnoverratio,turnoverRatio,ratios,percent,,gt lt between,1,public,,1
+mutualfund,return_1y_pct,annualreturnnavy1,annualReturnNavY1,performance,percent,annual,gt lt between,1,public,,1
+mutualfund,category_rank_1y,annualreturnnavy1categoryrank,annualReturnNavY1CategoryRank,performance,number,annual,gt lt between,0,public,,1
+mutualfund,return_3y_pct,annualreturnnavy3,annualReturnNavY3,performance,percent,annual,gt lt between,1,public,,1
+mutualfund,return_5y_pct,annualreturnnavy5,annualReturnNavY5,performance,percent,annual,gt lt between,1,public,,1
+mutualfund,quarter_end_return_ytd_pct,quarterendtrailingreturnytd,quarterEndTrailingReturnYTD,performance,percent,,gt lt between,1,public,,1
+mutualfund,return_3m_pct,trailing_3m_return,trailing3mReturn,performance,percent,,gt lt between,1,public,,1
+mutualfund,return_ytd_pct,trailing_ytd_return,trailingYtdReturn,performance,percent,,gt lt between,1,public,,1
+mutualfund,performance_rating,performanceratingoverall,performanceRatingOverall,analyst_rating,number,,gt lt between eq,0,public,,1
+mutualfund,risk_rating,riskratingoverall,riskRatingOverall,analyst_rating,number,,gt lt between eq,0,public,,1
+mutualfund,fifty_two_week_range,fifty_two_week_range,fiftyTwoWeekRange,market,unknown,,,0,unverified,,0
+equity,raw_name,companyshortname.raw,companyName,market,unknown,,,0,unverified,,1
+etf,raw_name,companyshortname.raw,companyName,fund,unknown,,,0,unverified,,1
+mutualfund,raw_name,companyshortname.raw,companyName,fund,unknown,,,0,unverified,,1

@@ -42,10 +42,12 @@ arguments:
   country_code: Only for economic events. Supply a two-letter country code such as US or GB. Case is normalized.
   market_status.market: Region whose trading status to request. Defaults to the configured country’s region.
   market_summary.market: Select an index or asset group. Omit to keep Yahoo’s locale default.
-  criteria: 'For equities use eq with exchange, sector or industry, or gt with intradaymarketcap or dayvolume. For all assets use ("region", "eq", "us") or ("intradayprice", operator, number). Operators are eq, gt, gte, lt and lte. Use ("intradayprice", "between", low, high) for a range. Combine with ("all", predicate, predicate) or ("any", predicate, predicate). See [screen limits](../guide/screening.md#build-a-custom-screen).'
-  sort_by: Ask Yahoo to rank by ticker or current price. Equities also support trading volume and market capitalization.
+  criteria: A field expression, reusable `yq.Screen` or [legacy tuple](../guide/screening.md#tuple-criteria). Expressions select a single asset type.
+  conditions: Additional positional expressions combined with AND after the first expression. See [operators and limits](../guide/screening.md#combine-conditions).
+  screen.fields: Optional list or tuple of up to 50 extra public columns or names. Expression screens always return rank, symbol, predicate fields and sort field.
+  sort_by: A sortable [screen field](screen-fields.md) or its name. `ticker` orders by symbol. Tuple criteria also allow `intradayprice` and for equities `dayvolume` and `intradaymarketcap`.
   descending: Put the highest values first. False requests ascending order.
-  screen.asset_type: Choose one asset class per request.
+  screen.asset_type: Inferred from expressions. Defaults to equity for tuples.
   basis: Omit for Yahoo’s default. Use gaap or non_gaap to require that methodology. Missing explicit data produces a per-symbol error.
   fuzzy: Ask Yahoo for approximate matches, including spelling variants.
   research: Include available report listings in the researchReports section. Full articles require separate access.
@@ -173,7 +175,7 @@ groups:
     fund_sector_weightings: [Read sector weights., The `topHoldings.sectorWeightings` section per fund.]
     fund_category_holdings: [Get weights by asset class., A dictionary per fund containing fields of `topHoldings` whose names end in Position.]
   Screening and discovery:
-    screen: [Run a custom screen., 'One list with symbol, quoteType and a one-based rank that includes offset. Prices use each listing’s currency. Matches can move between pages.']
+    screen: [Run a custom screen., 'Expressions return [ScreenResult](../guide/screening.md#check-the-matches) with symbols, verified_symbols, unverified, total and has_more. Tuple criteria return a Result of quote rows. Ranks start at offset + 1.']
     resolve_isin: [Find up to ten listing candidates per ISIN., 'Each input maps to a list with symbol, exchange and currency when available. Search provides candidates and a quote request adds currency. An empty list means no matches. Check each listing before use.']
     market_status: [Read current market hours and status., 'One list of venue records with id, status, time, open, close, timezone and message when available. Times are provider strings. See the trading sessions guide for historical labels.']
     screeners: [Run predefined screens., 'Each requested screen name or UUID maps to quote records. Converted rows include screen, one-based rank and symbol. Failures use the requested screen key.']
