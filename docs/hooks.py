@@ -320,6 +320,9 @@ def on_files(files, config):
         "Different fields use AND.",
         "## Results",
         "Symbol requests return `yq.Result` with `data` and `errors` keyed by symbol. "
+        "Use [result.coverage](errors.md#check-coverage) for an immutable "
+        "`yq.Coverage` snapshot with `requested`, `with_data`, `empty` and `failed` "
+        "tuples. Unkeyed results return `None`. "
         "Saved screens use the requested screen key. Custom screens, calendars, "
         "search and market listings return "
         "one payload in `data`. See [errors and retries](errors.md). "

@@ -1,6 +1,6 @@
 [project]
 name = "yahooquery"
-version = "3.9.0"
+version = "3.10.0"
 description = "Python wrapper for an unofficial Yahoo Finance API"
 authors = [
     {name = "Doug Guthrie", email = "douglas.p.guthrie@gmail.com"}
@@ -17,7 +17,7 @@ dependencies = [
 ]
 
 [project.urls]
-Documentation = "https://dpguthrie.github.io/yahooquery/3.9/"
+Documentation = "https://dpguthrie.github.io/yahooquery/3.10/"
 Source = "https://github.com/dpguthrie/yahooquery"
 
 [project.scripts]

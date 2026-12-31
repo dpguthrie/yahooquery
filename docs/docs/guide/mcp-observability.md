@@ -44,6 +44,13 @@ store observations where you choose.
 | `elapsed` | Elapsed seconds for the completed call, excluding the observer |
 | `outcome` | `success`, `partial` (incomplete data or financial coverage), `empty`, or `error` |
 | `intent` | The optional purpose supplied by the agent |
+| `delivery` | `inline`, `page`, `artifact` or `None` when unavailable |
+| `returned_rows` | Row count in this response, including previews |
+| `total_rows` | Known result count or provider page size. Can be `None`. |
+| `response_bytes` | UTF-8 length of the text block, excluding duplicate structured content and protocol framing |
+| `error_category` | `validation`, `limit`, `upstream`, `internal` or `None` |
+
+Continuation reads have tool name `get_result_page`. Count them separately from the original request. They never contact Yahoo and accept only a cursor. Observations exclude cursors, paths and links.
 
 The callback receives no raw arguments, result rows, credentials or transport
 exception details. For request-level diagnostics such as retries and rate limits,
@@ -57,7 +64,7 @@ calls do not produce an observation.
 
 ## 2. Capture why the agent made a call
 
-With a callback configured, the server's tool schemas advertise an optional
+With a callback configured, the server's query tool schemas advertise an optional
 `telemetry.intent` argument. A host can instruct its agent to supply a short,
 non-sensitive description of its purpose, where approved:
 
@@ -117,9 +124,9 @@ or a workaround was necessary:
 {
   "task_id": "eval-returns-001",
   "tool": "get_price_history",
-  "category": "unsupported_request",
-  "feedback": "The task needs six months of adjusted closes; the tool accepts five days or one month.",
-  "task_outcome": "limitation_explained"
+  "category": "incomplete_comparison",
+  "feedback": "The agent used only the first page of a six-month comparison.",
+  "task_outcome": "missed_continuation"
 }
 ```
 
@@ -138,8 +145,9 @@ not proof that the tool is wrong.
 ## 4. Turn repeated problems into better tools
 
 Suppose an agent is asked to compare six-month adjusted returns for two stocks.
-Today, `get_price_history` supports `5d` and `1mo`. A well-behaved agent should
-explain the limitation instead of inventing six-month returns.
+Ask for `period="6mo"` and `fields=["adjclose"]`. If the agent repeatedly
+fetches every price field or stops on the first page, inspect how it uses the
+schema and [delivery metadata](mcp.md#paging).
 
 Use the observations and feedback to decide whether this is a recurring problem:
 

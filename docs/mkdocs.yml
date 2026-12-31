@@ -77,6 +77,12 @@ nav:
   - Start:
       - Overview: index.md
       - Quickstart: quickstart.md
+  - MCP and agents:
+      - MCP quickstart and tools: guide/mcp.md
+      - Connect Codex, Claude Code or your own agent: guide/mcp-agents.md
+      - Configure limits and files: guide/mcp-settings.md
+      - Integrate with coding agents: guide/agents.md
+      - Improve your MCP server: guide/mcp-observability.md
   - Guides:
       - Explore market data:
           - Find instruments and fields: guide/discovery.md
@@ -98,11 +104,6 @@ nav:
           - Fetch data with asyncio: guide/async.md
           - Stream price updates: guide/streaming.md
           - Observe HTTP requests: guide/observability.md
-  - Agents and MCP:
-      - Integrate with coding agents: guide/agents.md
-      - Connect an MCP host: guide/mcp.md
-      - Connect Codex, Claude Code or your own agent: guide/mcp-agents.md
-      - Improve your MCP server: guide/mcp-observability.md
   - API reference: api.md
   - Troubleshooting:
       - Errors and retries: errors.md

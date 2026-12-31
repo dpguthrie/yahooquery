@@ -198,6 +198,9 @@ def test_statement_coverage_and_latest_quarter(session):
         "trailingBasicEPS",
     ]
     assert len(r.missing["B"]) == 5
+    assert r.coverage.with_data == ("A",)
+    assert r.coverage.empty == ("B",)
+    assert not r.coverage.failed
     assert "EQYZU_TTM" not in session.request.call_args.kwargs["params"]["type"]
     assert r.to_records(layout="wide")[-1]["TotalRevenue"] == 0
     assert "BasicEPS" not in r.to_records(layout="wide")[-1]

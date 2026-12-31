@@ -47,7 +47,10 @@ class Bar(Record):
     currency: str | None
     date: date
     timestamp: AwareDatetime
-    exchange_timezone: str
+    exchange_timezone: str | None = None
+    dividends: FiniteFloat | None = None
+    splits: FiniteFloat | None = None
+    capital_gains: FiniteFloat | None = None
     open: FiniteFloat | None = None
     high: FiniteFloat | None = None
     low: FiniteFloat | None = None
@@ -101,7 +104,38 @@ class Failure(BaseModel):
     status: int | None
 
 
+class Artifact(BaseModel):
+    uri: str
+    media_type: str
+    bytes: int
+    rows: int
+    expires_at: AwareDatetime | None = None
+    path: str | None = None
+
+
 class Metadata(BaseModel):
+    requested: list[str] | None = None
+    with_data: list[str] | None = None
+    failed: list[str] | None = None
+    fields: list[str] | None = None
+    interval: str | None = None
+    period: str | None = None
+    start: str | int | None = None
+    end: str | int | None = None
+    adjust: bool | None = None
+    timezones: dict[str, str] | None = None
+    origin_tool: str | None = None
+    delivery: str | None = None
+    returned_rows: int | None = None
+    total_rows: int | None = None
+    page_rows: int | None = None
+    has_more: bool | None = None
+    next_cursor: str | None = None
+    expires_at: AwareDatetime | None = None
+    artifact: Artifact | None = None
+    preview_only: bool | None = None
+    coverage_in_file: bool | None = None
+    warning: str | None = None
     source: str = "Yahoo Finance"
     empty: list[str] = Field(default_factory=list)
     next_offset: int | None = None

@@ -21,7 +21,7 @@ from .discovery import screener_schema
 from .events import AsyncEventHooks, Event, EventHooks
 from .financials import FinancialResult
 from .history import HistoryResult
-from .result import Result
+from .result import Coverage, Result
 from .transport import ResponseError, SessionError, YahooError
 
 if TYPE_CHECKING:
@@ -37,11 +37,12 @@ def stream_quotes(symbols: Names, *, retries: int = 2) -> QuoteStream:
     return QuoteStream(symbols, retries=retries)
 
 
-__version__ = "3.9.0"
+__version__ = "3.10.0"
 __all__ = [
     "AsyncClient",
     "AsyncEventHooks",
     "Client",
+    "Coverage",
     "Event",
     "EventHooks",
     "FinancialResult",

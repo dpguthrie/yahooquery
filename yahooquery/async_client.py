@@ -413,7 +413,11 @@ class AsyncClient:
             for key, rows in history.actions().data.items()
         }
         return Result(
-            data, history.errors, "symbol", {"date": date, "dividends": float}
+            data,
+            history.errors,
+            "symbol",
+            {"date": date, "dividends": float},
+            _keys=history._keys,
         )
 
     async def options(

@@ -41,7 +41,7 @@ def keyed_result(
             errors[name] = value
         else:
             data[name] = value
-    return Result(data, errors, key, schema or {})
+    return Result(data, errors, key, schema or {}, _keys=tuple(keys))
 
 
 def _column_type(values, expected):
@@ -62,6 +62,16 @@ def _column_type(values, expected):
     return next(iter(types)) if len(types) == 1 else object
 
 
+@dataclass(frozen=True, slots=True)
+class Coverage:
+    """Observed outcomes by normalized input key, in caller order."""
+
+    requested: tuple[str, ...]
+    with_data: tuple[str, ...]
+    empty: tuple[str, ...]
+    failed: tuple[str, ...]
+
+
 @dataclass
 class Result(Generic[T]):
     """Data and failures for a completed operation. Conversion never does I/O."""
@@ -72,6 +82,25 @@ class Result(Generic[T]):
     _schema: dict[str, type] = field(default_factory=dict, repr=False)
     _wide: WideLayout | None = field(default=None, repr=False)
     _sections: dict[str, dict[str, type]] = field(default_factory=dict, repr=False)
+    _keys: tuple[str, ...] = field(default=(), repr=False, compare=False)
+
+    @property
+    def coverage(self) -> Coverage | None:
+        """Summarize keyed outcomes without I/O. Unkeyed results return None."""
+        if self._key is None or not isinstance(self.data, Mapping):
+            return None
+        found, empty = [], []
+        for key, value in self.data.items():
+            if value is None or (not value and isinstance(value, list | dict)):
+                empty.append(key)
+            else:
+                found.append(key)
+        return Coverage(
+            self._keys or (*self.data, *self.errors),
+            tuple(found),
+            tuple(empty),
+            tuple(self.errors),
+        )
 
     def to_records(
         self,

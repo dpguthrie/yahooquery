@@ -1,6 +1,14 @@
 Change Log
 ==========
 
+3.10.0
+------
+
+- Inspect requested, populated, empty and failed keys with result.coverage on both Python clients.
+- Select MCP history dates, intervals, adjustments, events and fields. Request financial statements, search scoped catalogs and use nested screen filters.
+- Retrieve large results with get_result_page without refetching Yahoo data. Configure query and reply limits, opt into temporary JSON files or supply an application publisher.
+- Observe delivery mode, counts, response size and error category. MCP hosts that allowlist tools should include get_result_page to use continuations.
+
 3.9.0
 -----
 

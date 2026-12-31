@@ -43,6 +43,10 @@ class TestAsyncClient(IsolatedAsyncioTestCase):
         assert len(started) == 5
         assert list(result.errors) == ["B"]
         assert list(result.data) == ["A", "C", "D", "E"]
+        assert result.coverage.requested == ("A", "B", "C", "D", "E")
+        assert result.coverage.failed == ("B",)
+        assert result.coverage.with_data == ("A", "C", "D", "E")
+        assert session.request.await_count == 5
         with pytest.raises(YahooError, match="B"):
             result.to_records()
         rows = result.to_records(allow_partial=True)

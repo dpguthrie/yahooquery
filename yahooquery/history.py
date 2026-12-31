@@ -53,7 +53,9 @@ class HistoryResult(Result[dict[str, list[dict]]]):
     """History bars with optional local trading-session labels."""
 
     def __init__(self, result: Result[dict[str, list[dict]]], interval: str):
-        super().__init__(result.data, result.errors, "symbol", result._schema)
+        super().__init__(
+            result.data, result.errors, "symbol", result._schema, _keys=result._keys
+        )
         self.interval = interval
         self.metadata: dict[str, list[dict]] = {key: [] for key in self.data}
         self._actions: dict[str, list[dict]] = {key: [] for key in self.data}
@@ -67,6 +69,7 @@ class HistoryResult(Result[dict[str, list[dict]]]):
             result.errors,
             "symbol",
             schema,
+            _keys=result._keys,
         )
         history = cls(bars, interval)
         for key, chart in result.data.items():
@@ -86,6 +89,7 @@ class HistoryResult(Result[dict[str, list[dict]]]):
                 "barTimestamp": datetime,
                 "barDate": date,
             },
+            _keys=self._keys,
         )
 
     def diagnostics(
@@ -105,7 +109,7 @@ class HistoryResult(Result[dict[str, list[dict]]]):
                     findings.append(dict(bar, issue=issue, previousClose=previous))
                 previous = bar.get("close")
         schema = {**self._schema, "issue": str, "previousClose": float}
-        return Result(data, self.errors.copy(), "symbol", schema)
+        return Result(data, self.errors.copy(), "symbol", schema, _keys=self._keys)
 
     def prices(
         self, field: Literal["open", "high", "low", "close", "adjclose"] = "close"
@@ -150,7 +154,11 @@ class HistoryResult(Result[dict[str, list[dict]]]):
             for symbol, bars in self.data.items()
         }
         return Result(
-            data, self.errors.copy(), "symbol", {**self._schema, "tradeDate": date}
+            data,
+            self.errors.copy(),
+            "symbol",
+            {**self._schema, "tradeDate": date},
+            _keys=self._keys,
         )
 
 
