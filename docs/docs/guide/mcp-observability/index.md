@@ -5,11 +5,11 @@ An agent may encounter incomplete data, choose the wrong tool, or work around an
 unsupported operation. Observing the tool call and understanding why the agent
 made it can help you decide what to improve.
 
-YahooQuery supports opt-in observations through a Python launcher you own. No
+yahooquery supports opt-in observations through a Python launcher you own. No
 observations are exported by default, and the package does not require a
 monitoring service.
 
-## How we evaluated YahooQuery
+## How we evaluated yahooquery
 
 We compared actual Codex and Claude Code sessions with different toolsets.
 We put intent and feedback instructions in the host configuration, gave
@@ -19,18 +19,18 @@ asking for the last quarterly filing before an annual report.
 
 We checked whether feedback matched the tool calls. One agent described
 reading a half year of price history just to extract two dividends. We
-added [event-only results](mcp.md#get_corporate_actions) and repeated the
+added [event-only results](../mcp.md#get_corporate_actions) and repeated the
 request. Two rows answered it. A separate ranking test exposed a missing
 volume on an otherwise successful screen. The server now explains skipped
 rows without changing the provider's offsets.
 
-See the [Braintrust walkthrough](mcp-braintrust.md#use-patterns-to-prioritize-changes)
+See the [Braintrust walkthrough](../mcp-braintrust.md#use-patterns-to-prioritize-changes)
 for tracing, a feedback tool, automated discovery and checks against
 individual sessions. Use the steps below with any host or telemetry system.
 
 ## 1. Opt into tool observations
 
-Install the MCP extra as described in [Connect an MCP host](mcp.md). Create a
+Install the MCP extra as described in [Connect an MCP host](../mcp.md). Create a
 launcher in your application:
 
 ```python
@@ -74,7 +74,7 @@ Continuation reads have tool name `get_result_page`. Count them separately from 
 The callback receives no raw arguments, result rows, credentials or transport
 exception details. For request-level diagnostics such as retries and rate limits,
 pass a `client_factory` returning a `yq.AsyncClient` with
-[HTTP event hooks](observability.md).
+[HTTP event hooks](../observability.md).
 
 Callbacks are awaited after completed, recognized tool calls. Keep them fast;
 handle export timeouts in your application. Callback exceptions produce a warning
@@ -150,10 +150,10 @@ or a workaround was necessary:
 ```
 
 This is an illustrative **application-owned** record, not an argument to a
-YahooQuery tool or a built-in feedback endpoint. Your agent host can save it in
+yahooquery tool or a built-in feedback endpoint. Your agent host can save it in
 its own evaluation log or pass it to its existing feedback system, subject to
 your data policy. Only retain user-derived feedback with appropriate consent.
-There is no automatic submission to YahooQuery or its maintainers.
+There is no automatic submission to yahooquery or its maintainers.
 
 Include a task identifier in your host's records to associate the feedback with
 that task's tool calls. If you use a tracing system, correlate the host's
@@ -166,7 +166,7 @@ not proof that the tool is wrong.
 Suppose an agent is asked to compare six-month adjusted returns for two stocks.
 Ask for `period="6mo"` and `fields=["adjclose"]`. If the agent repeatedly
 fetches every price field or stops on the first page, inspect how it uses the
-schema and [delivery metadata](mcp.md#paging).
+schema and [delivery metadata](../mcp.md#paging).
 
 Use the observations and feedback to decide whether this is a recurring problem:
 
@@ -179,16 +179,16 @@ Use the observations and feedback to decide whether this is a recurring problem:
 | Successful calls but poor answers | Does the agent misinterpret dates, adjusted prices, currencies or missing values? |
 
 For the longer-horizon example, you could add a custom summary tool that uses
-YahooQuery's existing [historical price API](history.md) to return just the
+yahooquery's existing [historical price API](../history.md) to return just the
 adjusted start/end prices and percentage change, instead of returning hundreds
-of individual bars. Use the [extension interface](mcp.md#extend-the-server-in-your-application)
+of individual bars. Use the [extension interface](../mcp.md#extend-the-server-in-your-application)
 to register this tool in your own launcher without forking the package. It should
 check the date window, currency and missing data before computing returns. This
 example is a possible extension, not a bundled tool.
 
 ## 5. Verify that the change helps
 
-[Trace Claude Code or Codex with Braintrust](mcp-braintrust.md) or replay a
+[Trace Claude Code or Codex with Braintrust](../mcp-braintrust.md) or replay a
 synthetic history task to check paging, payload size and answer correctness.
 
 Capture a small baseline of representative tasks and replay the same tasks after

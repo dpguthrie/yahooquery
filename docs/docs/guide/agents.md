@@ -1,6 +1,6 @@
 # Integrate with coding agents
 
-Use YahooQuery from a Python-based agent or connect the optional MCP
+Use yahooquery from a Python-based agent or connect the optional MCP
 server to a host. Follow the [host-specific setup](mcp-agents.md) for Codex, Claude Code or an application using the OpenAI Agents SDK. Start from the installed version and choose a workflow before
 guessing method names or argument values.
 
@@ -62,7 +62,7 @@ Yahoo Finance. The server cannot authorize trades. File delivery requires host c
 
 ## Evaluate the integration
 
-Use [tool observations and feedback](mcp-observability.md) to understand
+Use [tool observations and feedback](mcp-observability/index.md) to understand
 why the agent called a tool, whether the tool returned complete data, and whether
 the overall task was solved. Create repeatable tests for expected results,
 missing data, invalid requests and honest abstention, then replay them after

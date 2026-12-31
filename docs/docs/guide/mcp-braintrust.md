@@ -1,13 +1,13 @@
 # Evaluate MCP tasks with Braintrust
 
-Trace real coding-agent sessions to see how a host uses YahooQuery. For a
+Trace real coding-agent sessions to see how a host uses yahooquery. For a
 repeatable check of the server itself, [replay synthetic history](#run-locally)
 without model calls or live market data. Both workflows use the
 [Braintrust CLI](https://docs.braintrust.dev/reference/cli/quickstart).
 
 ## Trace a coding agent
 
-[Connect your agent](mcp-agents.md) first. Verify the YahooQuery server is
+[Connect your agent](mcp-agents.md) first. Verify the yahooquery server is
 available in that host. From a clean test directory, sign in to Braintrust and
 check the destination organization.
 
@@ -31,7 +31,7 @@ This question uses the offline catalog. The expected children are
 `TotalCurrentAssets` and `TotalNonCurrentAssets`. In the project's **Traces**
 view, filter on `mcp-test`. Open the host session and inspect model calls, tool
 calls and the final answer. A host that executes code may group several MCP
-requests under a single execution step. Use [server observations](mcp-observability.md)
+requests under a single execution step. Use [server observations](mcp-observability/index.md)
 to count individual MCP calls.
 
 Native agent tracing can capture prompts, tool arguments, results and workspace
@@ -57,12 +57,12 @@ session ID when a host produces separate traces for a conversation.
 ## Capture intent and feedback
 
 The standard launcher has no observation callback. Point your agent at
-[an observed launcher](mcp-observability.md#1-opt-into-tool-observations)
+[an observed launcher](mcp-observability/index.md#1-opt-into-tool-observations)
 and use a separate process per session. Put the following guidance in the
 host's instructions so the user can ask an ordinary question.
 
 ```text
-Include telemetry.intent with a brief purpose on each YahooQuery query.
+Include telemetry.intent with a brief purpose on each yahooquery query.
 Omit it for get_result_page. Do not include private data or internal reasoning.
 Before replying, send one specific observation about tool usefulness, gaps
 or workarounds through send_feedback. Keep telemetry out of the answer.
@@ -70,7 +70,7 @@ or workarounds through send_feedback. Keep telemetry out of the answer.
 
 The last instruction assumes an application-owned feedback tool. The example
 below adds one to a local launcher. It accepts a short note and returns a
-receipt. The host trace records the call arguments. YahooQuery sends nothing
+receipt. The host trace records the call arguments. yahooquery sends nothing
 to a monitoring service, and this example stores no feedback on disk.
 
 ```python
@@ -161,7 +161,7 @@ before treating it as evidence.
    request in a fresh session. Compare the answer and evidence before using
    cost or speed to select a configuration.
 
-### What changed in YahooQuery
+### What changed in yahooquery
 
 We traced Codex and Claude Code on watchlist imports, date bugs, statement
 comparisons and follow-up questions. Both hosts received the same instructions
@@ -325,7 +325,7 @@ the host to the evaluation server and disable alternative data sources.
    including failures, when dividing total spend by the number of correct answers.
    If the host omits cost, report token counts and cache reads separately.
 
-For custom applications, correlate [server observations](mcp-observability.md)
+For custom applications, correlate [server observations](mcp-observability/index.md)
 with the host session using a run ID. Allowlist the fields you export. Omit raw
 messages, tool payloads, credentials, paths, cursors and free-text intent.
-YahooQuery sends no observations by default.
+yahooquery sends no observations by default.

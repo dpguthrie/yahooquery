@@ -5,7 +5,7 @@ If a number looks different from a company's annual report, first check
 separately while Yahoo groups them under selling, general and administrative
 expenses (SG&A). A change in SG&A can leave total operating expenses unchanged.
 
-Yahooquery preserves the figures and signs Yahoo returns. The
+yahooquery preserves the figures and signs Yahoo returns. The
 [metric catalog](../api/metrics.md) maps each Python name to a Yahoo ID.
 The filing examples below show how those metrics lined up for specific
 companies and periods. Other companies can group the same costs differently.
@@ -72,7 +72,7 @@ print(result.errors)
 ```
 
 In a sample request Apple returned `N`, JPMorgan Chase `B` and MetLife `I`.
-A layout can differ from the company's industry. Yahooquery reads
+A layout can differ from the company's industry. yahooquery reads
 `financialsTemplate.codeV2` or falls back to `code` when the newer field is
 missing, null or empty. If Yahoo omits the layout or returns an unfamiliar
 code, check `result.errors` and leave the layout unknown. For the original

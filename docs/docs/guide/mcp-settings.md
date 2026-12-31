@@ -139,7 +139,7 @@ settings = ServerSettings(max_symbols=10, max_inline_bytes=32768, local_results=
 asyncio.run(serve(create_server(settings=settings)))
 ```
 
-`create_server()` uses deterministic defaults for MCP. Pass `settings=ServerSettings.from_env()` to read the launcher environment. Supply `tools` for an application registry, `client_factory` for an async client, and `on_tool_call` for [observations](mcp-observability.md). Give each connection its own server lifespan. Keep the same connection open while using a cursor.
+`create_server()` uses deterministic defaults for MCP. Pass `settings=ServerSettings.from_env()` to read the launcher environment. Supply `tools` for an application registry, `client_factory` for an async client, and `on_tool_call` for [observations](mcp-observability/index.md). Give each connection its own server lifespan. Keep the same connection open while using a cursor.
 
 ## Publish to your own storage
 
@@ -162,4 +162,4 @@ server = create_server(
 
 ## Measure an integration
 
-From the repository, run `uv run --extra mcp python tools/benchmark_mcp.py`. The benchmark replays synthetic price bars through an in-process MCP client, checks that both delivery modes return identical values, and reports calls, compact and protocol bytes, traced peak memory and elapsed time. It excludes Yahoo latency and model inference. Compare results with the [observer](mcp-observability.md) in your host.
+From the repository, run `uv run --extra mcp python tools/benchmark_mcp.py`. The benchmark replays synthetic price bars through an in-process MCP client, checks that both delivery modes return identical values, and reports calls, compact and protocol bytes, traced peak memory and elapsed time. It excludes Yahoo latency and model inference. Compare results with the [observer](mcp-observability/index.md) in your host.

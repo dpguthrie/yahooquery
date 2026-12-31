@@ -1,4 +1,4 @@
-# Connect your agent to YahooQuery
+# Connect your agent to yahooquery
 
 By default each host gets the same nine tools. Enable
 [optional toolsets](mcp-settings.md#choose-tools) for research, markets,
@@ -20,7 +20,7 @@ codex mcp list
 
 Restart your Codex session and ask:
 
-Use the YahooQuery MCP server to find the canonical financial metric name for total revenue.
+Use the yahooquery MCP server to find the canonical financial metric name for total revenue.
 
 This uses the offline financial metrics tool, so it is a simple connection
 check without requesting market data. Then try comparing the last five daily
@@ -49,7 +49,7 @@ configuration scopes and approvals.
 
 ## Build your own agent with the OpenAI Agents SDK
 
-A Python application can launch YahooQuery's MCP server as a subprocess and
+A Python application can launch yahooquery's MCP server as a subprocess and
 pass the connected server to an agent. This keeps the server's optional
 dependencies separate from the agent environment.
 
@@ -60,7 +60,7 @@ uv add openai-agents
 ```
 
 Set `OPENAI_API_KEY` securely in your application environment and choose a
-supported model by setting `OPENAI_MODEL`. The YahooQuery MCP server does not
+supported model by setting `OPENAI_MODEL`. The yahooquery MCP server does not
 need those credentials. Save the following as `research_agent.py`:
 
 ```python
@@ -73,7 +73,7 @@ from agents.mcp import MCPServerStdio
 
 async def main():
     async with MCPServerStdio(
-        name="YahooQuery",
+        name="yahooquery",
         params={
             "command": "uvx",
             "args": ["--from", "yahooquery[mcp]==3.11.0", "yahooquery-mcp"],
@@ -86,7 +86,7 @@ async def main():
             name="Market research assistant",
             model=os.environ["OPENAI_MODEL"],
             instructions=(
-                "Use YahooQuery tools for market data. Verify symbols, dates, "
+                "Use yahooquery tools for market data. Verify symbols, dates, "
                 "currency and missing data. Distinguish close from adjusted close. "
                 "Follow next_cursor with get_result_page to read all pages. "
                 "Never calculate totals from file previews. "
@@ -129,6 +129,6 @@ and distinguish partial data from a complete answer. Use the
 [tool reference](mcp.md#choose-a-tool) for valid parameters.
 
 To measure how agents use your server or capture approved intent and feedback,
-see [Improve your MCP server](mcp-observability.md). For capabilities not
+see [Improve your MCP server](mcp-observability/index.md). For capabilities not
 covered by the default tool set, use the [Python API](../api.md) or extend the
 server in your application.

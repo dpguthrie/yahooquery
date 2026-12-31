@@ -26,4 +26,4 @@ df = labeled.to_pandas()
 - The returned result keeps the original `timestamp`, exchange-local `date` and per-symbol errors. The original result stays unchanged. Daily and longer bars raise `ValueError` because a period label may represent many trades.
 - With `yq.AsyncClient`, await `history()` first. Labeling is synchronous and performs no Yahoo requests. You can use the result after the client closes.
 
-The installed calendar package supplies schedules and holiday rules. Yahooquery does not infer a calendar from a symbol or apply exchange-specific corrections. Check the exchange's notices for recent changes or unscheduled closures.
+The installed calendar package supplies schedules and holiday rules. yahooquery does not infer a calendar from a symbol or apply exchange-specific corrections. Check the exchange's notices for recent changes or unscheduled closures.

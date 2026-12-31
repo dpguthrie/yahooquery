@@ -1,4 +1,4 @@
-# YahooQuery
+# yahooquery
 
 A Python library for retrieving market and financial data from Yahoo Finance. Get quotes, historical prices, financial statements, options, funds, news and screeners through one consistent interface, whether you are analyzing a single symbol, tracking a portfolio, building an async application or connecting an AI agent.
 

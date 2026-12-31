@@ -1,7 +1,7 @@
 # Find instruments and available data
 
 Before comparing investments, identify the exact listing, exchange and currency.
-YahooQuery can search by company name, ticker or ISIN, and inspect several
+yahooquery can search by company name, ticker or ISIN, and inspect several
 catalogs locally without a network request.
 
 ## Find and verify listings
