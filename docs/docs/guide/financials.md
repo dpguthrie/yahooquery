@@ -21,6 +21,14 @@ Comparing these numbers with an annual report? [Match metrics to filing labels](
 [find the rows under a subtotal](filings.md#find-a-metrics-group) or
 [check how totals add up](filings.md#check-how-totals-add-up).
 
+To discover which rows Yahoo displays for each symbol, see
+[financial templates](filings.md#check-the-layout-for-a-symbol).
+Use `await client.financial_templates(symbols)` with `AsyncClient`.
+Reuse the same result for multiple catalog lookups. Each call to
+`financial_templates` asks Yahoo again. Statement methods run independently
+and keep their full metric sets unless you supply `metrics`. A layout can
+omit rows that Yahoo returns for the symbol.
+
 ## Select fields and periods
 
 `income_statement`, `balance_sheet`, `cash_flow` and `valuation_measures` call `financials` with the corresponding statement. Use `financials(symbols, statement="valuation")` for valuation measures or `statement="all"` for the combined catalog. The default statement is `income_statement`. The four shortcuts check that requested metrics belong to their statement. For fields across statements, use `client.financials(symbols, metrics=["TotalRevenue", "TotalAssets"])`. Custom `metrics` on the general method override its field list. Use the [metric names](../api/metrics.md) from [`yq.financial_metrics()`](discovery.md#explore-names-offline) without frequency prefixes. Unknown names raise `ValueError` before any request.

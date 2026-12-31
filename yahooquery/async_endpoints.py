@@ -33,6 +33,7 @@ from .discovery import (
     screen_quotes,
     visualization_params,
 )
+from .fields import TEMPLATES, TemplateInfo
 from .history import EVENT_CODES, Chart, ChartWindow, chart_rows, merge_bars
 from .quotes import Batch, quotes_by_symbol, validation_by_symbol
 from .transport import BASE, ResponseError, YahooError, mapping, records, single
@@ -76,6 +77,17 @@ async def summary(
         if module in data:
             check_symbol(symbol, single(data[module]))
     return data if formatted else summary_data(data)
+
+
+async def financial_template(http: AsyncTransport, symbol: str) -> TemplateInfo:
+    data = await summary(http, symbol, ["financialsTemplate"], False)
+    layout = mapping(data["financialsTemplate"], "financialsTemplate")
+    code = layout.get("codeV2")
+    if code is None or code == "":
+        code = layout.get("code")
+    if not isinstance(code, str) or code not in TEMPLATES:
+        raise ResponseError(f"Missing or unknown financial template for {symbol}")
+    return {"template": code, "description": TEMPLATES[code]}
 
 
 async def history(

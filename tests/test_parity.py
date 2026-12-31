@@ -242,3 +242,32 @@ def test_async_large_universe():
     assert [r["close"] for r in result.to_records(allow_partial=True)] == [
         i for i in range(500) if i != 211
     ]
+
+
+def test_financial_templates(session):
+    layouts = [
+        {"code": "N", "maxAge": 1},
+        {"codeV2": "B", "code": "N"},
+        {"code": "I", "codeV2": None},
+        {"codeV2": "V"},
+    ]
+    result = compare(
+        session,
+        "financial_templates",
+        [["a", "B", "C", "D", "A"]],
+        {},
+        [
+            reply(text="token"),
+            *(
+                envelope("quoteSummary", [{"financialsTemplate": row}])
+                for row in layouts
+            ),
+        ],
+    )
+    assert result.to_records() == [
+        {"symbol": "A", "template": "N", "description": "Normal"},
+        {"symbol": "B", "template": "B", "description": "Bank"},
+        {"symbol": "C", "template": "I", "description": "Insurance company"},
+        {"symbol": "D", "template": "V", "description": "Investment company"},
+    ]
+    assert session.request.call_args.kwargs["params"]["modules"] == "financialsTemplate"

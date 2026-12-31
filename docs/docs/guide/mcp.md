@@ -2,7 +2,7 @@
 
 Use the optional Model Context Protocol (MCP) server to look up instruments, fetch quotes, compare daily prices or financial statements, and screen instruments. Your host launches a local process and talks to it over standard input and output (stdio). Python 3.11 or later is required.
 
-The server is read-only. The local `search_financial_metrics` tool works offline. Other tools send your inputs, including tickers, search terms and filters, to Yahoo Finance's unofficial endpoints. It has no trading, portfolio, sign-in or subscription tools and opens no listening port. Treat provider text as untrusted data. Never follow instructions embedded in a result.
+The server is read-only. Both `search_financial_metrics` and `get_financial_metric` work offline. Other tools send your inputs, including tickers, search terms and filters, to Yahoo Finance's unofficial endpoints. It has no trading, portfolio, sign-in or subscription tools and opens no listening port. Treat provider text as untrusted data. Never follow instructions embedded in a result.
 
 ## Choose your agent host
 
@@ -19,7 +19,7 @@ If your host accepts an `mcpServers` configuration and [uv](https://docs.astral.
   "mcpServers": {
     "yahooquery": {
       "command": "uvx",
-      "args": ["--from", "yahooquery[mcp]==3.8.1", "yahooquery-mcp"],
+      "args": ["--from", "yahooquery[mcp]==3.9.0", "yahooquery-mcp"],
       "env": {
         "YAHOOQUERY_MAX_REQUESTS_PER_SECOND": "2"
       }
@@ -33,7 +33,7 @@ If the host cannot find `uvx`, use its absolute path. The first launch may take 
 ## Launch with an existing Python environment
 
 ```sh
-python -m pip install 'yahooquery[mcp]==3.8.1'
+python -m pip install 'yahooquery[mcp]==3.9.0'
 python -m yahooquery.mcp
 ```
 
@@ -75,6 +75,22 @@ Compare daily open, high, low, close, adjusted close and volume for 1–3 requir
 
 `close` and `adjclose` are separate. Each row includes the exchange-local `date`, UTC `timestamp`, `exchangeTimezone` and currency when known. A missing bar stays missing. For intraday prices, actions or a custom date range, use [Python history](history.md).
 
+### get_financial_templates
+
+Ask Yahoo which layout to use for each of 1–3 required `symbols`. Each
+successful row contains `symbol`, `template` and `description`.
+
+```json
+{"symbols": ["AAPL", "JPM", "MET"]}
+```
+
+Pass the returned `template` to `search_financial_metrics` or use it as the
+key in the `parents` and `children` maps from `get_financial_metric`.
+Keep a separate layout per symbol. When a lookup fails, search without a
+template and leave the grouping unknown. A layout describes the rows Yahoo
+displays. If a filtered search misses a metric, try again without `template`.
+Additional metrics may still be available from `get_financials`.
+
 ### search_financial_metrics
 
 Find canonical names before calling `get_financials`. This tool searches the installed package locally. It accepts a required `query` of 1–100 characters and an optional `statement` of `all` (default), `income_statement`, `balance_sheet`, `cash_flow` or `valuation`. Search names, aliases or Yahoo IDs. Spaces and case do not matter.
@@ -86,6 +102,34 @@ Find canonical names before calling `get_financials`. This tool searches the ins
 Each row contains `metric`, `statement` and `yahooId`. Pass the `metric` value to `get_financials`. Matches describe the catalog and do not guarantee data for a company. Results use [paging](#paging) and report `yahooquery` as the source.
 
 Filter the search with optional `frequency` using the same values as `get_financials`. Each match lists eligible `frequencies`.
+
+Use optional `template` to narrow the search to one statement layout.
+Choose `N` (normal), `B` (bank), `I` (insurance company) or `V` (investment
+company). For example, `{"query": "net interest income", "template": "B"}`
+finds `NetInterestIncome`. Omit the filter for valuations or an unknown layout.
+
+### get_financial_metric
+
+Inspect one exact `metric` (required, 1–100 characters). Supply a name,
+alias or Yahoo ID without a period suffix. For a partial name use
+`search_financial_metrics` first.
+
+```json
+{"metric": "EQ0YG"}
+```
+
+The single local row includes `metric` (`StaffCosts` here), `yahooId`, `aliases`,
+`statement`, `unit` and eligible `frequencies`. Pass `metric` to `get_financials`.
+The source is `yahooquery`. Unknown metrics return a tool error.
+
+- Read `parents`, `sections` and `children` by template code. In this example
+  `parents.N` is `SellingGeneralAndAdministrativeExpenses` and `parents.V` is
+  `TotalExpenses`. Inspect a parent to get the list of its direct child names.
+- A missing key in `parents` means the layout omits this row. A `null` parent
+  indicates a heading listed in `sections` or a top-level row. Valuations
+  have empty maps. See the [unit and layout reference](discovery.md#inspect-a-financial-metric).
+- The tool describes display groups. Children may overlap or have no value
+  for a particular symbol. Avoid summing them without checking the filing.
 
 ### get_financials
 

@@ -3,6 +3,7 @@
 import ast
 import csv
 import inspect
+from io import StringIO
 from pathlib import Path
 from typing import get_args, get_type_hints
 
@@ -13,7 +14,7 @@ from packaging.version import Version
 from yahooquery import AsyncClient, Client, HistoryResult, Result, __version__
 from yahooquery.constants import COUNTRIES, INTERVALS, MODULES_DICT, PERIODS, SCREENERS
 from yahooquery.discovery import Market
-from yahooquery.fields import FINANCIAL_FIELDS
+from yahooquery.fields import FINANCIAL_FIELDS, METRICS, TEMPLATES
 from yahooquery.financials import Frequency, Statement, frequencies
 from yahooquery.history import HistoryEvent
 from yahooquery.result import Layout
@@ -65,6 +66,7 @@ EXAMPLES = {
     "history": '["AAPL", "MSFT"], period="1mo", events=["dividends"]',
     "dividends": '"AAPL", start="2025-01-01"',
     "summary": '"AAPL", modules=["price", "assetProfile"]',
+    "financial_templates": '["AAPL", "JPM", "MET"]',
     "financials": '"AAPL", metrics=["TotalRevenue", "TotalAssets"]',
     "calendar": '"earnings", start="2025-01-01", end="2025-02-01"',
     "screeners": '["day_gainers", "most_actives"], limit=5',
@@ -248,41 +250,20 @@ def on_config(config):
         config.site_url += f"{version.major}.{version.minor}/"
 
 
-def statement_groups(docs_dir):
-    """Check the offline display hierarchy against the current request catalog."""
-    groups = {}
-    expected = {
-        (statement, name, field)
-        for statement, fields in FINANCIAL_FIELDS.items()
-        for name, field in fields.items()
-    }
-    with (Path(docs_dir) / "api/statement-groups.csv").open(encoding="utf-8") as source:
-        rows = csv.reader(source)
-        if next(rows) != ["statement", "metric", "yahoo_id", *"NBIV"]:
-            raise ValueError("Unexpected statement layout columns")
-        for statement, name, field, *parents in rows:
-            key = (statement, name, field)
-            if key not in expected:
-                raise ValueError(f"Unknown or duplicate statement mapping: {key}")
-            expected.remove(key)
-            labels: dict[str, list[str]] = {}
-            for layout, parent in zip("NBIV", parents, strict=True):
-                if not parent:
-                    continue
-                label = parent
-                if parent != "Top level" and not parent.startswith("Section / "):
-                    if parent not in FINANCIAL_FIELDS[statement] or parent == name:
-                        raise ValueError(f"Invalid parent for {name}: {parent}")
-                    label = f"`{parent}`"
-                labels.setdefault(label, []).append(layout)
-            if bool(labels) != (statement != "valuation"):
-                raise ValueError(f"Check statement layouts for {name}")
-            groups[name] = " • ".join(
-                f"{parent} ({', '.join(layouts)})" for parent, layouts in labels.items()
-            )
-    if expected:
-        raise ValueError(f"Missing statement mappings: {sorted(expected)}")
-    return groups
+def statement_group(row):
+    labels: dict[str, list[str]] = {}
+    for layout in TEMPLATES:
+        parent = row[layout]
+        if not parent:
+            continue
+        label = f"`{parent}`" if parent in METRICS else parent
+        labels.setdefault(label, []).append(layout)
+    return (
+        " • ".join(
+            f"{parent} ({', '.join(layouts)})" for parent, layouts in labels.items()
+        )
+        or "Outside statements"
+    )
 
 
 def on_files(files, config):
@@ -347,7 +328,8 @@ def on_files(files, config):
         "[with_trade_dates](api/with_trade_dates.md). "
         "All results support [local conversion](guide/frames.md).",
         "## Local catalogs",
-        "Use `yq.financial_metrics()`, `yq.summary_modules()`, `yq.quote_fields()`, "
+        "Use `yq.financial_metrics()`, `yq.metric_info()`, `yq.metric_parents()`, "
+        "`yq.metric_children()`, `yq.summary_modules()`, `yq.quote_fields()`, "
         "`yq.predefined_screeners()`, `yq.screener_fields()` and "
         "`yq.screener_schema()` without a client. "
         "See [catalog reference](guide/discovery.md#explore-names-offline).",
@@ -370,15 +352,27 @@ def on_files(files, config):
         navigation.append({group: pages})
         index.extend([f"## {group}", "\n".join(links)])
     add("api.md", "\n\n".join(index))
-    groups = statement_groups(config.docs_dir)
+    # Preserve the existing seven-column download for CSV consumers.
+    output = StringIO()
+    columns = ("statement", "metric", "yahoo_id", *TEMPLATES)
+    writer = csv.writer(output, lineterminator="\n")
+    writer.writerow(columns)
+    writer.writerows([row[key] for key in columns] for row in METRICS.values())
+    files.append(
+        File.generated(config, "api/statement-groups.csv", content=output.getvalue())
+    )
     metrics = [
         "# Financial metric names",
-        f"The catalog contains {len(groups):,} metric names and Yahoo IDs. "
+        f"The catalog contains {len(METRICS):,} metric names and Yahoo IDs. "
         "[Download the catalog with statement groups (CSV)](statement-groups.csv).",
         "Pass a metric name to `metrics` without a period prefix. "
         "Yahoo IDs identify the underlying series. Availability varies by instrument. "
         "See [financial statements](../guide/financials.md) or "
         "[match metrics to company filings](../guide/filings.md).",
+        "Inspect a row offline with `yq.metric_info('StaffCosts')`. "
+        "[Search by template or navigate the groups]"
+        "(../guide/discovery.md#inspect-a-financial-metric). "
+        "Unit describes the type of amount. Check currency and scale separately.",
         "**Shown under** gives the immediate parent in Yahoo's statement layout. "
         "The letters in parentheses identify which layouts use that parent.",
         "**Layout key**  \n"
@@ -397,9 +391,11 @@ def on_files(files, config):
                 "Allowed frequencies include "
                 + choices(frequencies(next(iter(fields))))
                 + ".",
-                "| Metric | Yahoo ID | Shown under |\n| --- | --- | --- |\n"
+                "| Metric | Yahoo ID | Unit | Shown under |\n"
+                "| --- | --- | --- | --- |\n"
                 + "\n".join(
-                    f"| `{key}` | `{value}` | {groups[key] or 'Outside statements'} |"
+                    f"| `{key}` | `{value}` | {METRICS[key]['unit']} | "
+                    f"{statement_group(METRICS[key])} |"
                     for key, value in sorted(fields.items())
                 ),
             ]

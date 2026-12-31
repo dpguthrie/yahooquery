@@ -6,6 +6,8 @@ from typing import Generic, TypeVar
 from pydantic import AliasChoices, AwareDatetime, BaseModel, Field, FiniteFloat
 from pydantic.alias_generators import to_camel
 
+from yahooquery.fields import Template
+
 
 class Record(BaseModel, alias_generator=to_camel, serialize_by_alias=True):
     """Keep field names consistent with yahooquery records."""
@@ -54,11 +56,34 @@ class Bar(Record):
     volume: int | None = None
 
 
+class FinancialTemplate(Record):
+    symbol: str
+    template: Template
+    description: str
+
+
 class MetricName(Record):
     metric: str
     statement: str
     yahoo_id: str
     frequencies: list[str]
+
+
+class MetricDetails(MetricName):
+    unit: str = Field(description="Display category only. Check currency and scale.")
+    aliases: list[str]
+    parents: dict[str, str | None] = Field(
+        description=(
+            "Parent metric by layout (N normal, B bank, I insurance, V investment "
+            "company). A missing key means absent. Null means a root or heading."
+        )
+    )
+    sections: dict[str, str] = Field(
+        description="Heading paths by layout. Headings have no metric ID."
+    )
+    children: dict[str, list[str]] = Field(
+        description="Direct metric names by layout. Rows can overlap. Do not sum."
+    )
 
 
 class Observation(Record):

@@ -31,6 +31,12 @@ def test_public_history_and_quotes():
         assert any(row["close"] is not None for row in rows)
 
 
+def test_public_financial_templates():
+    with Client() as client:
+        result = client.financial_templates(["AAPL", "JPM", "MET"])
+    assert [row["template"] for row in result.to_records()] == ["N", "B", "I"]
+
+
 def test_public_screen_and_research():
     with Client() as client:
         matches = client.screeners("sp_500_etfs", limit=2, offset=1)

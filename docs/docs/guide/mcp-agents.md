@@ -11,7 +11,7 @@ launcher, see [MCP setup](mcp.md).
 Add the server to your Codex configuration from the terminal:
 
 ```sh
-codex mcp add yahooquery -- uvx --from 'yahooquery[mcp]==3.8.1' yahooquery-mcp
+codex mcp add yahooquery -- uvx --from 'yahooquery[mcp]==3.9.0' yahooquery-mcp
 codex mcp list
 ```
 
@@ -32,7 +32,7 @@ for configuration and troubleshooting.
 From your project directory:
 
 ```sh
-claude mcp add --transport stdio yahooquery -- uvx --from 'yahooquery[mcp]==3.8.1' yahooquery-mcp
+claude mcp add --transport stdio yahooquery -- uvx --from 'yahooquery[mcp]==3.9.0' yahooquery-mcp
 claude mcp list
 ```
 
@@ -73,7 +73,7 @@ async def main():
         name="YahooQuery",
         params={
             "command": "uvx",
-            "args": ["--from", "yahooquery[mcp]==3.8.1", "yahooquery-mcp"],
+            "args": ["--from", "yahooquery[mcp]==3.9.0", "yahooquery-mcp"],
         },
         cache_tools_list=True,
         use_structured_content=True,

@@ -99,6 +99,7 @@ MODULES_DICT: dict[str, dict] = {
     "earningsTrend": {"convert_dates": []},
     "esgScores": {"convert_dates": []},
     "financialData": {"convert_dates": []},
+    "financialsTemplate": {"convert_dates": []},
     "fundOwnership": {"filter": "ownershipList", "convert_dates": ["reportDate"]},
     "fundPerformance": {"convert_dates": ["asOfDate"]},
     "fundProfile": {"convert_dates": []},

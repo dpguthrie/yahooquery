@@ -7,6 +7,9 @@ from typing import TYPE_CHECKING
 from .async_client import AsyncClient
 from .catalog import (
     financial_metrics,
+    metric_children,
+    metric_info,
+    metric_parents,
     predefined_screeners,
     quote_fields,
     screener_fields,
@@ -34,7 +37,7 @@ def stream_quotes(symbols: Names, *, retries: int = 2) -> QuoteStream:
     return QuoteStream(symbols, retries=retries)
 
 
-__version__ = "3.8.1"
+__version__ = "3.9.0"
 __all__ = [
     "AsyncClient",
     "AsyncEventHooks",
@@ -48,6 +51,9 @@ __all__ = [
     "SessionError",
     "YahooError",
     "financial_metrics",
+    "metric_children",
+    "metric_info",
+    "metric_parents",
     "predefined_screeners",
     "quote_fields",
     "screener_fields",

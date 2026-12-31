@@ -2,7 +2,7 @@
 
 A Python library for retrieving market and financial data from Yahoo Finance. Get quotes, historical prices, financial statements, options, funds, news and screeners through one consistent interface, whether you are analyzing a single symbol, tracking a portfolio, building an async application or connecting an AI agent.
 
-[Documentation](https://dpguthrie.github.io/yahooquery/) · [Quickstart](https://dpguthrie.github.io/yahooquery/3.8/quickstart/) · [API reference](https://dpguthrie.github.io/yahooquery/3.8/api/) · [PyPI](https://pypi.org/project/yahooquery/) · [Changelog](https://dpguthrie.github.io/yahooquery/3.8/release_notes/)
+[Documentation](https://dpguthrie.github.io/yahooquery/) · [Quickstart](https://dpguthrie.github.io/yahooquery/3.9/quickstart/) · [API reference](https://dpguthrie.github.io/yahooquery/3.9/api/) · [PyPI](https://pypi.org/project/yahooquery/) · [Changelog](https://dpguthrie.github.io/yahooquery/3.9/release_notes/)
 
 ## Get started
 
@@ -40,15 +40,15 @@ Request many symbols with the same client. Results retain successful data and pe
 
 | I want to… | Start here |
 | --- | --- |
-| Find the right ticker, exchange or financial metric | [Discover instruments and fields](https://dpguthrie.github.io/yahooquery/3.8/guide/discovery/) |
-| Retrieve quotes, company profiles or fund holdings | [Get quotes and company data](https://dpguthrie.github.io/yahooquery/3.8/guide/quotes/) · [Explore funds](https://dpguthrie.github.io/yahooquery/3.8/guide/funds/) |
-| Analyze prices, dividends or corporate actions | [Retrieve historical prices](https://dpguthrie.github.io/yahooquery/3.8/guide/history/) |
-| Compare revenue, earnings and valuations | [Compare financial statements](https://dpguthrie.github.io/yahooquery/3.8/guide/financials/) |
-| Find investments that meet my criteria | [Build a screen](https://dpguthrie.github.io/yahooquery/3.8/guide/screening/) |
-| Research news, analyst ratings and market events | [Research companies](https://dpguthrie.github.io/yahooquery/3.8/guide/research/) · [Track events](https://dpguthrie.github.io/yahooquery/3.8/guide/events/) |
-| Explore futures and option contracts | [Explore derivatives](https://dpguthrie.github.io/yahooquery/3.8/guide/derivatives/) |
-| Build a notebook, service or data pipeline | [Work with a portfolio](https://dpguthrie.github.io/yahooquery/3.8/guide/) · [Async applications](https://dpguthrie.github.io/yahooquery/3.8/guide/async/) · [Stream prices](https://dpguthrie.github.io/yahooquery/3.8/guide/streaming/) |
-| Give an AI agent access to market data | [MCP server](https://dpguthrie.github.io/yahooquery/3.8/guide/mcp/) · [Improve MCP tools](https://dpguthrie.github.io/yahooquery/3.8/guide/mcp-observability/) |
+| Find the right ticker, exchange or financial metric | [Discover instruments and fields](https://dpguthrie.github.io/yahooquery/3.9/guide/discovery/) |
+| Retrieve quotes, company profiles or fund holdings | [Get quotes and company data](https://dpguthrie.github.io/yahooquery/3.9/guide/quotes/) · [Explore funds](https://dpguthrie.github.io/yahooquery/3.9/guide/funds/) |
+| Analyze prices, dividends or corporate actions | [Retrieve historical prices](https://dpguthrie.github.io/yahooquery/3.9/guide/history/) |
+| Compare revenue, earnings and valuations | [Compare financial statements](https://dpguthrie.github.io/yahooquery/3.9/guide/financials/) |
+| Find investments that meet my criteria | [Build a screen](https://dpguthrie.github.io/yahooquery/3.9/guide/screening/) |
+| Research news, analyst ratings and market events | [Research companies](https://dpguthrie.github.io/yahooquery/3.9/guide/research/) · [Track events](https://dpguthrie.github.io/yahooquery/3.9/guide/events/) |
+| Explore futures and option contracts | [Explore derivatives](https://dpguthrie.github.io/yahooquery/3.9/guide/derivatives/) |
+| Build a notebook, service or data pipeline | [Work with a portfolio](https://dpguthrie.github.io/yahooquery/3.9/guide/) · [Async applications](https://dpguthrie.github.io/yahooquery/3.9/guide/async/) · [Stream prices](https://dpguthrie.github.io/yahooquery/3.9/guide/streaming/) |
+| Give an AI agent access to market data | [MCP server](https://dpguthrie.github.io/yahooquery/3.9/guide/mcp/) · [Improve MCP tools](https://dpguthrie.github.io/yahooquery/3.9/guide/mcp-observability/) |
 
 ## Optional extras
 
@@ -73,23 +73,23 @@ Configure your MCP client to launch the server over stdio:
   "mcpServers": {
     "yahooquery": {
       "command": "uvx",
-      "args": ["--from", "yahooquery[mcp]==3.8.1", "yahooquery-mcp"]
+      "args": ["--from", "yahooquery[mcp]==3.9.0", "yahooquery-mcp"]
     }
   }
 }
 ```
 
-See [Codex, Claude Code and OpenAI Agents SDK setup](https://dpguthrie.github.io/yahooquery/3.8/guide/mcp-agents/) and the [MCP tool reference](https://dpguthrie.github.io/yahooquery/3.8/guide/mcp/). The MCP dependencies and tool observations are optional.
+See [Codex, Claude Code and OpenAI Agents SDK setup](https://dpguthrie.github.io/yahooquery/3.9/guide/mcp-agents/) and the [MCP tool reference](https://dpguthrie.github.io/yahooquery/3.9/guide/mcp/). The MCP dependencies and tool observations are optional.
 
 ## Documentation for coding agents
 
-Use the [current Markdown index](https://dpguthrie.github.io/yahooquery/llms.txt) to locate the documentation for your installed version. The [3.8 combined guide](https://dpguthrie.github.io/yahooquery/3.8/llms-full.txt) includes examples and the generated API reference. Individual pages are also available as Markdown. Read the [agent integration guide](https://dpguthrie.github.io/yahooquery/3.8/guide/agents/) before choosing an API or tool.
+Use the [current Markdown index](https://dpguthrie.github.io/yahooquery/llms.txt) to locate the documentation for your installed version. The [3.9 combined guide](https://dpguthrie.github.io/yahooquery/3.9/llms-full.txt) includes examples and the generated API reference. Individual pages are also available as Markdown. Read the [agent integration guide](https://dpguthrie.github.io/yahooquery/3.9/guide/agents/) before choosing an API or tool.
 
 ## Existing users
 
-Upgrading from the previous `Ticker`, `Screener` or `Research` API? Read the [migration guide](https://dpguthrie.github.io/yahooquery/3.8/guide/migration/) or use the [archived 2.x documentation](https://dpguthrie.github.io/yahooquery/2.x/). Python 3.9 and 3.10 users can use version 3.1.0 and its [versioned guide](https://dpguthrie.github.io/yahooquery/3.1/).
+Upgrading from the previous `Ticker`, `Screener` or `Research` API? Read the [migration guide](https://dpguthrie.github.io/yahooquery/3.9/guide/migration/) or use the [archived 2.x documentation](https://dpguthrie.github.io/yahooquery/2.x/). Python 3.9 and 3.10 users can use version 3.1.0 and its [versioned guide](https://dpguthrie.github.io/yahooquery/3.1/).
 
-Yahoo Finance's unofficial endpoints may change or restrict content; data availability varies by instrument. Subscriber methods require an authorized session. See [errors and retries](https://dpguthrie.github.io/yahooquery/3.8/errors/) and the [MIT license](LICENSE.txt).
+Yahoo Finance's unofficial endpoints may change or restrict content; data availability varies by instrument. Subscriber methods require an authorized session. See [errors and retries](https://dpguthrie.github.io/yahooquery/3.9/errors/) and the [MIT license](LICENSE.txt).
 
 ## Contributing
 

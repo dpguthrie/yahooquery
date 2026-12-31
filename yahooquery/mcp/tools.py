@@ -8,14 +8,16 @@ from typing import Annotated, ClassVar, Literal
 from pydantic import BaseModel, Field, StringConstraints
 
 import yahooquery as yq
-from yahooquery.fields import FINANCIAL_FIELDS
+from yahooquery.fields import METRICS, Template
 from yahooquery.financials import Frequency, Statement, frequencies
 
 from .models import (
     Bar,
+    FinancialTemplate,
     Listing,
     Match,
     Metadata,
+    MetricDetails,
     MetricName,
     Observation,
     Output,
@@ -112,8 +114,18 @@ class History(Request):
         return rows
 
 
+class FinancialTemplates(Request):
+    """Get Yahoo's layout per symbol. Other metrics may exist outside this layout."""
+
+    output = Output[FinancialTemplate]
+    symbols: list[Symbol] = Field(min_length=1, max_length=3)
+
+    async def fetch(self, client: yq.AsyncClient) -> yq.Result:
+        return await client.financial_templates(self.symbols)
+
+
 class SearchMetrics(Page):
-    """Find names for get_financials by keyword or Yahoo ID, entirely offline."""
+    """Find names offline by keyword or ID. Inspect one with get_financial_metric."""
 
     open_world = False
     output = Output[MetricName]
@@ -122,22 +134,56 @@ class SearchMetrics(Page):
     ]
     statement: Statement = "all"
     frequency: Frequency | None = None
+    template: Template | None = Field(
+        default=None,
+        description=(
+            "Optional display filter from get_financial_templates. N normal, B bank, "
+            "I insurance, V investment company. Omit to search all metrics."
+        ),
+    )
 
     async def fetch(self, client: yq.AsyncClient) -> yq.Result:
         matches = yq.financial_metrics(
-            self.statement, query=self.query, frequency=self.frequency
+            self.statement,
+            query=self.query,
+            frequency=self.frequency,
+            template=self.template,
         )
         rows = {
             name: {
-                "statement": next(
-                    k for k, fields in FINANCIAL_FIELDS.items() if name in fields
-                ),
+                "statement": METRICS[name]["statement"],
                 "yahooId": code,
                 "frequencies": frequencies(name),
             }
             for name, code in matches.items()
         }
         return yq.Result(rows, _key="metric")
+
+    def project(self, result, meta):
+        meta.source = "yahooquery"
+        return super().project(result, meta)
+
+
+class GetMetric(Request):
+    """Inspect units, parents and children offline. Use get_financials for values."""
+
+    open_world = False
+    output = Output[MetricDetails]
+    invalid_input = "Use an exact name, alias or ID from search_financial_metrics."
+    metric: Label = Field(description="Exact metric name, alias or Yahoo ID.")
+
+    async def fetch(self, client: yq.AsyncClient) -> yq.Result:
+        info = yq.metric_info(self.metric)
+        row = {
+            **info,
+            "metric": info["name"],
+            "yahooId": info["id"],
+            "children": {
+                code: list(yq.metric_children(info["name"], template=code))
+                for code in info["parents"]
+            },
+        }
+        return yq.Result([row])
 
     def project(self, result, meta):
         meta.source = "yahooquery"
@@ -244,7 +290,9 @@ TOOLS: dict[str, type[Request]] = {
     "lookup_instruments": Lookup,
     "get_quotes": Quotes,
     "get_price_history": History,
+    "get_financial_templates": FinancialTemplates,
     "search_financial_metrics": SearchMetrics,
+    "get_financial_metric": GetMetric,
     "get_financials": Financials,
     "screen_instruments": Screen,
 }

@@ -55,23 +55,34 @@ in all four cases.
 
 ### Check the layout for a symbol
 
+Call [financial_templates](../api/financial_templates.md) once for the symbols
+you want to compare. Use the returned codes with the offline catalog.
+
 ```python
 import yahooquery as yq
 
 with yq.Client() as client:
-    result = client.summary(["ALKAL.PA", "JPM", "MET"], "financialsTemplate")
+    result = client.financial_templates(["AAPL", "JPM", "MET"])
 
-for symbol, modules in result.data.items():
-    template = modules.get("financialsTemplate") or {}
-    layout = template.get("codeV2") or template.get("code")
-    print(symbol, layout)
+for symbol, row in result.data.items():
+    layout = row["template"]
+    assets = yq.metric_children("TotalAssets", template=layout)
+    print(symbol, row["description"], list(assets))
 print(result.errors)
 ```
 
-In this example Kalray returned `N`, JPMorgan Chase `B` and MetLife `I`.
-Use the code Yahoo returns for the symbol. It describes the statement layout
-and can differ from the company's industry. If Yahoo omits the layout or
-returns an unfamiliar code, leave the grouping unknown.
+In a sample request Apple returned `N`, JPMorgan Chase `B` and MetLife `I`.
+A layout can differ from the company's industry. Yahooquery reads
+`financialsTemplate.codeV2` or falls back to `code` when the newer field is
+missing, null or empty. If Yahoo omits the layout or returns an unfamiliar
+code, check `result.errors` and leave the layout unknown. For the original
+fields, use `client.summary(symbols, "financialsTemplate")`.
+
+**Use the layout as a guide to grouping.** For example, Yahoo returned
+`B` for MAIN, yet its annual statements included `CurrentDebt`, which the
+bank layout omits. If a metric is missing from a filtered search, try
+`yq.financial_metrics(query="CurrentDebt")` without a template. You can
+request that metric by name regardless of layout.
 
 ### Read the table in either direction
 
@@ -85,18 +96,19 @@ returns an unfamiliar code, leave the grouping unknown.
   valuation measures belong to [Key Statistics](https://finance.yahoo.com/quote/AAPL/key-statistics/)
   and have no statement parent. A blank says nothing about the amount.
 
-To list those SG&A rows in Python, save the CSV as `statement-groups.csv`
-in your working directory.
+Use the [offline helpers](discovery.md#inspect-a-financial-metric) to move
+from a line item to its group and then list the other rows in that group.
+The package includes the catalog, so no CSV download is needed.
 
 ```python
-import csv
+import yahooquery as yq
 
-with open("statement-groups.csv", encoding="utf-8", newline="") as source:
-    children = [
-        row["metric"] for row in csv.DictReader(source)
-        if row["N"] == "SellingGeneralAndAdministrativeExpenses"
-    ]
-print(children)
+parents = yq.metric_parents("StaffCosts")
+print(parents["V"])  # TotalExpenses
+parent = parents["N"]  # SellingGeneralAndAdministrativeExpenses
+if parent is not None:
+    children = yq.metric_children(parent, template="N")
+    print(len(children), children["StaffCosts"])  # 8 EQ0YG
 ```
 
 **Check the available rows before adding them.**
