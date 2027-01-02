@@ -35,7 +35,14 @@ from .discovery import (
     visualization_params,
 )
 from .fields import TEMPLATES, TemplateInfo
-from .history import EVENT_CODES, Chart, ChartWindow, chart_rows, merge_bars
+from .history import (
+    EVENT_CODES,
+    Chart,
+    ChartWindow,
+    chart_rows,
+    merge_bars,
+    recovery_window,
+)
 from .quotes import Batch, quotes_by_symbol, validation_by_symbol
 from .transport import BASE, ResponseError, YahooError, mapping, records, single
 
@@ -104,7 +111,10 @@ def history(
     actions: dict = {}
     identity: dict = {}
     codes = ",".join(EVENT_CODES[kind] for kind in events)
-    for window in ranges:
+
+    def fetch(
+        window: ChartWindow, span: tuple[date, date] | None
+    ) -> ChartWindow | None:
         chart = single(
             http.query(
                 f"/v8/finance/chart/{path_symbol(symbol)}",
@@ -129,9 +139,19 @@ def history(
                 adjust=adjust,
                 events=events,
                 actions=actions,
-                limits=limits,
+                limits=span,
             ),
         )
+        return recovery_window(window, interval, chart)
+
+    for window in ranges:
+        retry = fetch(window, limits)
+        if retry is not None:
+            # A widened minute request can overlap the adjacent window.
+            span = limits
+            if interval == "1m":
+                span = utc_seconds(window["period1"]), utc_seconds(window["period2"])
+            fetch(retry, span)
     return Chart([bars[t] for t in sorted(bars)], metadata, list(actions.values()))
 
 

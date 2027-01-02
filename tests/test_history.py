@@ -36,6 +36,137 @@ def test_minute_windows():
     }
 
 
+@pytest.mark.parametrize("seconds, first", [(0, 0), (0.5, 60), (59, 60), (60, 60)])
+def test_minute_retention_starts_at_first_in_range_bar(monkeypatch, seconds, first):
+    now = 30 * 86400 + seconds
+    monkeypatch.setattr("yahooquery.history.time.time", lambda: now)
+    chunks = list(windows("30d", "1m", None, None))
+    assert chunks[0]["period1"] == first
+    assert chunks[-1]["period2"] == int(now)
+    assert list(windows("30d", "1m", 1, 61)) == [{"period1": 1, "period2": 61}]
+
+
+def test_short_future_recovery_preserves_local_bounds_and_options(session):
+    meta = {
+        "instrumentType": "FUTURE",
+        "symbol": "ESH27.CME",
+        "exchangeTimezoneName": "America/New_York",
+    }
+    times = [0, 18000, WEEK, WEEK + 18000]
+    wider = chart(times, close=[2, 4, 6, 8])
+    wider["meta"] = meta
+    wider["indicators"]["adjclose"] = [{"adjclose": [1, 2, 3, 4]}]
+    wider["events"] = {"dividends": {str(t): {"amount": t} for t in times}}
+    result = compare(
+        session,
+        "history",
+        [["ESH27.CME", "A"]],
+        dict(
+            start="1970-01-01",
+            end="1970-01-08",
+            adjust=True,
+            prepost=True,
+            events="div",
+        ),
+        [
+            envelope("chart", [item])
+            for item in (
+                {"meta": meta, "indicators": {"quote": [{}]}},
+                wider,
+                chart([]),
+            )
+        ],
+    )
+    first, retry, other = [
+        call.kwargs["params"] for call in session.request.call_args_list
+    ]
+    assert first == other
+    assert retry == {**first, "period1": -86400}
+    assert [r["close"] for r in result.data["ESH27.CME"]] == [2, 3]
+    assert [r["amount"] for r in result.actions().data["ESH27.CME"]] == [18000, WEEK]
+    assert result.metadata["ESH27.CME"] == [meta, meta]
+    assert result.data["A"] == []
+
+
+def test_recovered_minutes_do_not_overlap(session, monkeypatch):
+    monkeypatch.setattr("yahooquery.history.time.time", lambda: WEEK * 2)
+    empty = {"meta": {"instrumentType": "FUTURE"}, "timestamp": []}
+    first = chart([0, WEEK], close=[1, 2])
+    second = chart([0, WEEK, WEEK + 60], close=[9, 3, 4])
+    result = compare(
+        session,
+        "history",
+        ["X"],
+        dict(start=0, end=WEEK + 60, interval="1m"),
+        [envelope("chart", [item]) for item in (empty, first, empty, second)],
+    )
+    assert [r["close"] for r in result.data["X"]] == [1, 3]
+    assert len(result.metadata["X"]) == 4
+
+
+def test_old_intraday_recovery_respects_retention_and_exclusive_end(client, session):
+    session.request.side_effect = [
+        envelope("chart", [{"meta": {"instrumentType": "FUTURE"}}]),
+        envelope("chart", [chart([0, 3600], close=[1, 2])]),
+    ]
+    result = client.history("X", start=0, end=3600, interval="1h")
+    assert [r["close"] for r in result.data["X"]] == [1]
+    params = session.request.call_args.kwargs["params"]
+    assert (params["period1"], params["period2"]) == (0, 8 * 86400)
+
+
+@pytest.mark.parametrize(
+    "options, calls",
+    [
+        (dict(start=0, end=WEEK), 2),
+        (dict(start=0, end=WEEK + 1), 1),
+        (dict(start=0, end=10, interval="1wk"), 1),
+        (dict(period="5d"), 1),
+    ],
+)
+def test_empty_future_retry_is_bounded(client, session, options, calls):
+    session.request.return_value = envelope(
+        "chart", [{"meta": {"instrumentType": "FUTURE"}}]
+    )
+    assert client.history("X", **options).data == {"X": []}
+    assert session.request.call_count == calls
+
+
+@pytest.mark.parametrize(
+    "data", [chart([10], close=[1]), chart([], close=[1]), {"timestamp": "bad"}]
+)
+def test_future_with_source_data_is_never_retried(client, session, data):
+    data["meta"] = {"instrumentType": "FUTURE"}
+    session.request.return_value = envelope("chart", [data])
+    result = client.history("X", start=0, end=10)
+    assert session.request.call_count == 1
+    if data["timestamp"] == [10]:
+        assert result.data == {"X": []}
+    else:
+        assert isinstance(result.errors["X"], ResponseError)
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [
+        reply({}, status=404),
+        envelope("chart", [{"meta": {"instrumentType": "EQUITY"}}]),
+        envelope("chart", [{"meta": {"dataGranularity": "1mo"}}]),
+        envelope("chart", [{"meta": {"symbol": "OTHER"}}]),
+    ],
+)
+def test_failed_future_recovery_is_local(client, session, failure):
+    session.request.side_effect = [
+        envelope("chart", [{"meta": {"instrumentType": "FUTURE"}}]),
+        failure,
+        envelope("chart", [chart([1], close=[3])]),
+    ]
+    result = client.history("X A", start=0, end=10)
+    assert list(result.errors) == ["X"]
+    assert list(result.data) == ["A"]
+    assert result.data["A"][0]["close"] == 3
+
+
 def test_failed_window_not_partial(client, session):
     session.request.side_effect = [
         envelope("chart", [chart([1], close=[1])]),

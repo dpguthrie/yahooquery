@@ -7,7 +7,7 @@ from collections import defaultdict
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
-from math import isfinite
+from math import ceil, isfinite
 from typing import Literal, TypedDict
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -17,7 +17,8 @@ from .data import Date, bounds, utc_seconds
 from .result import Result
 from .transport import ResponseError, mapping, single
 
-WEEK = 7 * 86400
+DAY = 86400
+WEEK = 7 * DAY
 
 
 HistoryEvent = Literal["dividends", "splits", "capitalGains", "div", "split"]
@@ -195,8 +196,13 @@ def windows(
     if start is not None or end is not None or period == "max":
         first, last = bounds(start, end)
     elif interval == "1m" and period in {"1mo", "30d"}:
-        last = int(time.time())
-        first = last - (4 * WEEK if period == "1mo" else 30 * 86400)
+        now = time.time()
+        last = int(now)
+        if period == "1mo":
+            first = last - 4 * WEEK
+        else:
+            # A partial minute at the retention boundary can expire in transit.
+            first = ceil((now - 30 * DAY) / 60) * 60
     else:
         if period not in PERIODS:
             raise ValueError(f"Unsupported period: {period}")
@@ -205,10 +211,33 @@ def windows(
     if interval != "1m":
         yield {"period1": first, "period2": last}
         return
-    if last - first > 30 * 86400:
+    if last - first > 30 * DAY:
         raise ValueError("Minute history requires a window of at most 30 days")
     for left in range(first, last, WEEK):
         yield {"period1": left, "period2": min(last, left + WEEK)}
+
+
+def recovery_window(
+    window: ChartWindow, interval: str, chart: dict
+) -> ChartWindow | None:
+    """Yahoo can return no timestamps for a week or less of futures bars."""
+    if (
+        "period1" not in window
+        or window["period2"] - window["period1"] > WEEK
+        or not (interval == "1d" or interval.endswith(("m", "h")))
+        or chart.get("meta", {}).get("instrumentType") != "FUTURE"
+        or chart.get("timestamp")
+        or chart.get("events")
+    ):
+        return None
+
+    end = window["period2"]
+    start = end - 8 * DAY
+    # Avoid crossing the intraday retention boundary on older requests.
+    if interval != "1d" and start < time.time() - 30 * DAY:
+        start = window["period1"]
+        end = start + 8 * DAY
+    return {"period1": start, "period2": end}
 
 
 def chart_limits(
@@ -282,9 +311,11 @@ def _number(value: object, field: str) -> int | float:
 
 
 def _columns(data: dict, count: int, adjust: bool) -> dict[str, list]:
+    if not count and data.get("indicators") is None:
+        return {}
     indicators = mapping(data.get("indicators"), "indicators")
     columns = {**single(indicators.get("quote")), **single(indicators.get("adjclose"))}
-    if not columns:
+    if count and not columns:
         raise ResponseError("Missing chart prices")
     for field, values in columns.items():
         if not isinstance(values, list) or len(values) != count:
@@ -294,7 +325,7 @@ def _columns(data: dict, count: int, adjust: bool) -> dict[str, list]:
                 _number(value, field)
                 if field == "volume" and type(value) is not int:
                     raise ResponseError("Invalid chart volume")
-    if adjust and "adjclose" not in columns:
+    if count and adjust and "adjclose" not in columns:
         raise ResponseError("Adjusted close unavailable for this interval")
     return columns
 
@@ -335,7 +366,7 @@ def chart_rows(
         timestamps = []
     if not isinstance(timestamps, list):
         raise ResponseError("Expected a chart timestamp array")
-    columns = _columns(data, len(timestamps), adjust) if timestamps else {}
+    columns = _columns(data, len(timestamps), adjust)
     try:
         zone = ZoneInfo(meta.get("exchangeTimezoneName") or "UTC")
     except (ZoneInfoNotFoundError, ValueError, TypeError) as exc:

@@ -108,6 +108,27 @@ def test_public_validation_and_omissions():
     assert list(quotes.data) == ["AAPL"] and list(quotes.errors) == [missing]
 
 
+def test_public_short_futures_history():
+    from datetime import UTC, datetime, timedelta
+
+    end = datetime.now(UTC).date() - timedelta(days=1)
+    start = end - timedelta(days=7)
+    with Client() as client:
+        short = client.history("ES=F", interval="1h", start=start, end=end)
+        wide = client.history(
+            "ES=F", interval="1h", start=start - timedelta(days=7), end=end
+        )
+    expected = {
+        row["timestamp"]
+        for row in wide.to_records()
+        if start <= row["timestamp"].date() < end and row["close"] is not None
+    }
+    assert expected
+    assert {
+        row["timestamp"] for row in short.to_records() if row["close"] is not None
+    } == expected
+
+
 def test_public_bar_dates_and_actions():
     from datetime import date
 

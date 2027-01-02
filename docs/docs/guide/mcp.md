@@ -111,6 +111,8 @@ a fund or index is not zero.
 
 Each row retains symbol, exchange-local date, UTC timestamp and currency. Check `meta.interval`, `meta.adjust`, `meta.timezones` and the period or requested bounds. Date-only daily bounds use exchange dates. Intraday dates and naive times use UTC. For event records independent of bar alignment, use [Python history](history.md). Yahoo restricts intraday lookbacks. A one-minute request with explicit bounds can span at most 30 days and uses multiple requests above seven days.
 
+For short futures queries, pass `start` and `end` to enable [automatic recovery of empty windows](history.md#short-futures-windows). If a future appears in `meta.empty` with the default `5d` period, try explicit dates before concluding there were no trades.
+
 For a five-day change, clarify how many closes the calculation needs.
 Comparing the first and last of five daily bars spans four intervals.
 A return over five trading intervals needs six consecutive closes. Request a

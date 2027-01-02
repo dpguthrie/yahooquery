@@ -1,5 +1,10 @@
 # Release Notes
 
+Unreleased
+----------
+
+- Recover [empty futures charts](guide/history.md#short-futures-windows) for short daily and intraday windows in both clients and MCP. Returned bars and actions keep the original bounds.
+
 3.12.0
 ------
 

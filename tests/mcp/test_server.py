@@ -195,6 +195,36 @@ async def test_quotes_partial_and_all_failed(finance):
     assert "sensitive" not in result.content[0].text
 
 
+async def test_bounded_futures_history_through_client():
+    from ..conftest import chart, envelope
+
+    session = AsyncMock()
+    meta = {
+        "instrumentType": "FUTURE",
+        "currency": "USD",
+        "exchangeTimezoneName": "UTC",
+    }
+    session.request.side_effect = [
+        envelope("chart", [{"meta": meta}]),
+        envelope("chart", [{**chart([0, 60, 120], close=[1, 2, 3]), "meta": meta}]),
+    ]
+    app = create_server(client_factory=lambda: yq.AsyncClient(session=session))
+    async with mcp.Client(app) as host:
+        result = await call(
+            host,
+            "get_price_history",
+            symbols=["ES=F"],
+            start=60,
+            end=120,
+            interval="1m",
+        )
+    assert session.request.await_count == 2
+    assert not result["meta"]["empty"]
+    assert (result["meta"]["start"], result["meta"]["end"]) == (60, 120)
+    (row,) = result["data"]
+    assert row["close"] == 2 and row["currency"] == "USD"
+
+
 async def test_history_local_day_currency_and_gaps(finance):
     host, client = finance
     bar = {
