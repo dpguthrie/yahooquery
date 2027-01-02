@@ -118,7 +118,7 @@ The command-line launcher reads the following environment variables at startup. 
 | `local_results` | `YAHOOQUERY_MCP_LOCAL_RESULTS` | `false` | Enable local JSON output |
 | `result_dir` | `YAHOOQUERY_MCP_RESULT_DIR` | Unset | Absolute parent path. Conflicts with explicit `local_results=false`. |
 
-Require inline bytes ≤ result bytes ≤ snapshot bytes. The serialized size excludes Python object overhead, concurrent work and protocol framing. A host may receive both text and structured content. Lower the inline byte limit for smaller context windows. The request budget excludes authentication and retries. Configure [client timeouts, pacing and retries](configuration.md#environment-variables) separately.
+Require inline bytes ≤ result bytes ≤ snapshot bytes. The serialized size excludes Python object overhead, concurrent work and protocol framing. A host may receive both text and structured content. Lower the inline byte limit for smaller context windows. The request budget excludes authentication and retries, including [one recovery request per eligible empty futures window](history.md#short-futures-windows). Configure [client timeouts, pacing and retries](configuration.md#environment-variables) separately.
 
 ## Choose the delivery policy
 
