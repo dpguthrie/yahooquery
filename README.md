@@ -45,7 +45,7 @@ Use market data from a coding agent without writing Python. Add this server to y
   "mcpServers": {
     "yahooquery": {
       "command": "uvx",
-      "args": ["--from", "yahooquery[mcp]==3.12.0", "yahooquery-mcp"]
+      "args": ["--from", "yahooquery[mcp]==3.12.1", "yahooquery-mcp"]
     }
   }
 }

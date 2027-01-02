@@ -1,9 +1,11 @@
 # Release Notes
 
-Unreleased
-----------
+3.12.1
+------
 
 - Recover [empty futures charts](guide/history.md#short-futures-windows) for short daily and intraday windows in both clients and MCP. Returned bars and actions keep the original bounds.
+- Start rolling 30-day minute requests at the first minute inside Yahoo's retention window. Explicit timestamps stay unchanged.
+- Report a response error when Yahoo returns price values without timestamps.
 
 3.12.0
 ------
