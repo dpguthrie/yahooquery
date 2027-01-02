@@ -23,8 +23,9 @@ assert Path(yahooquery.__file__).with_name('py.typed').is_file()
 extras = set(sys.argv[1].split(','))
 if 'calendars' in extras:
     extras.add('pandas')
-for engine in ('pandas', 'polars', 'calendars', 'mcp'):
-    module = 'pandas_market_calendars' if engine == 'calendars' else engine
+modules = {'calendars': 'pandas_market_calendars', 'arrow': 'pyarrow'}
+for engine in ('pandas', 'polars', 'calendars', 'mcp', 'arrow'):
+    module = modules.get(engine, engine)
     assert module not in sys.modules
     assert (importlib.util.find_spec(module) is not None) == (engine in extras), module
 assert 'websockets' not in sys.modules and 'google.protobuf' not in sys.modules

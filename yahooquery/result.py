@@ -12,6 +12,7 @@ from .transport import ResponseError, YahooError, records
 if TYPE_CHECKING:
     import pandas
     import polars
+    import pyarrow
 
 T = TypeVar("T")
 Layout = Literal["long", "wide"]
@@ -157,7 +158,7 @@ class Result(Generic[T]):
                 else:
                     yield key, record
 
-    def _columns(self, section, layout, allow_partial):
+    def _columns(self, section, layout, allow_partial, selected):
         # Keep references to the bars instead of copying a dict for each one.
         keys = []
         if layout == "wide":
@@ -175,9 +176,24 @@ class Result(Generic[T]):
             schema.update(
                 self._wide.schema if layout == "wide" and self._wide else self._schema
             )
-        columns = dict.fromkeys(schema)
-        for row in rows:
-            columns.update(row)
+        if selected is not None:
+            if (
+                not isinstance(selected, list | tuple)
+                or not selected
+                or any(not isinstance(k, str) or not k for k in selected)
+                or len(set(selected)) != len(selected)
+            ):
+                raise ValueError(
+                    "columns must be a nonempty list or tuple of unique names"
+                )
+            columns = dict.fromkeys(selected)
+            for name in columns:
+                if name not in schema and not any(name in row for row in rows):
+                    raise ValueError(f"Unknown column: {name}")
+        else:
+            columns = dict.fromkeys(schema)
+            for row in rows:
+                columns.update(row)
         for name in columns:
             values = (
                 keys
@@ -190,6 +206,7 @@ class Result(Generic[T]):
         self,
         section: str | None = None,
         *,
+        columns: list[str] | tuple[str, ...] | None = None,
         layout: Layout = "long",
         allow_partial: bool = False,
     ) -> pandas.DataFrame:
@@ -209,14 +226,18 @@ class Result(Generic[T]):
         return pd.DataFrame(
             {
                 name: pd.Series(values, dtype=types.get(kind, object))
-                for name, values, kind in self._columns(section, layout, allow_partial)
-            }
+                for name, values, kind in self._columns(
+                    section, layout, allow_partial, columns
+                )
+            },
+            copy=False,
         )
 
     def to_polars(
         self,
         section: str | None = None,
         *,
+        columns: list[str] | tuple[str, ...] | None = None,
         layout: Layout = "long",
         allow_partial: bool = False,
     ) -> polars.DataFrame:
@@ -237,6 +258,42 @@ class Result(Generic[T]):
         return pl.DataFrame(
             [
                 pl.Series(name, values, dtype=types.get(kind, pl.Object))
-                for name, values, kind in self._columns(section, layout, allow_partial)
+                for name, values, kind in self._columns(
+                    section, layout, allow_partial, columns
+                )
             ]
         )
+
+    def to_arrow(
+        self,
+        section: str | None = None,
+        *,
+        columns: list[str] | tuple[str, ...] | None = None,
+        layout: Layout = "long",
+        allow_partial: bool = False,
+    ) -> pyarrow.Table:
+        """Build an Arrow table of scalar columns. Requires yahooquery[arrow]."""
+        try:
+            import pyarrow as pa
+        except ImportError as exc:
+            raise ImportError("Install yahooquery[arrow] to use to_arrow()") from exc
+
+        types = {
+            int: pa.int64(),
+            float: pa.float64(),
+            str: pa.string(),
+            bool: pa.bool_(),
+            date: pa.date32(),
+            datetime: pa.timestamp("us", tz="UTC"),
+        }
+        arrays = {}
+        for name, values, kind in self._columns(
+            section, layout, allow_partial, columns
+        ):
+            if kind not in types and any(v is not None for v in values):
+                raise ValueError(
+                    f"Cannot safely represent {name!r} in Arrow. "
+                    "Select scalar columns or use to_records()."
+                )
+            arrays[name] = pa.array(values, type=types.get(kind, pa.null()))
+        return pa.table(arrays)

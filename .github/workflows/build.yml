@@ -52,13 +52,15 @@ jobs:
           uv run --no-sync ruff format --check
           uv run --no-sync mypy --check-untyped-defs --ignore-missing-imports yahooquery
           uv run --no-sync python docs/build.py
+          uv run --no-sync python tools/benchmark_performance.py --runs 1 --sizes 101 --modes quotes validate chunks pandas-select polars-select arrow-select
+          uv run --no-sync python tools/benchmark_performance.py --runs 1 --sizes 8 --modes cache shared balance
       - name: Check base and optional wheel installs
         if: matrix.python == '3.15'
         run: |
           uv build
           uv run --no-sync python tools/check_wheel.py dist/*.whl
           uv run --no-sync python tools/check_wheel.py dist/*.whl --extras mcp
-          uv run --no-sync python tools/check_wheel.py dist/*.whl --extras calendars,pandas,polars,mcp,stream
+          uv run --no-sync python tools/check_wheel.py dist/*.whl --extras calendars,pandas,polars,mcp,stream,arrow
       - if: matrix.python == '3.12'
         uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32  # v7.2.0
         with:

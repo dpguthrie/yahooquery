@@ -1,5 +1,14 @@
 # Release Notes
 
+3.13.0
+------
+
+- Process history incrementally with [`iter_history()`](guide/history.md#process-large-portfolios) on both clients.
+- Run independent quote, validation and single-symbol financial batches concurrently within the worker limit.
+- Opt into in-flight request sharing and time-limited, client-local reuse with [`MemoryCache`](guide/configuration.md#reuse-requests).
+- Select columns during pandas and Polars conversion or use [`to_arrow()`](guide/frames.md#apache-arrow) with the optional `arrow` extra.
+- See [performance measurements and trade-offs](benchmarks.md).
+
 3.12.1
 ------
 

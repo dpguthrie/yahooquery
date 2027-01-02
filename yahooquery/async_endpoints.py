@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import date, datetime
 
+from ._concurrency import AsyncScheduler
 from .async_transport import AsyncTransport
 from .constants import SCREENERS
 from .data import (
@@ -163,12 +164,13 @@ async def series(
     parse: Callable[[str, dict], dict],
     period: tuple[int, int],
     premium: bool,
+    scheduler: AsyncScheduler | None = None,
 ) -> list[dict]:
     path = "/ws/fundamentals-timeseries/v1/finance/"
     if premium:
         path += "premium/"
-    rows: list[dict] = []
-    for i in range(0, len(fields), METRIC_BATCH):
+
+    async def fetch(i: int) -> list[dict]:
         batch = fields[i : i + METRIC_BATCH]
         result = await http.query(
             f"{path}timeseries/{path_symbol(symbol)}",
@@ -181,8 +183,15 @@ async def series(
             merge=False,
             padTimeSeries=False,
         )
-        rows.extend(series_rows(symbol, records(result), batch, parse))
-    return rows
+        return series_rows(symbol, records(result), batch, parse)
+
+    if len(fields) <= METRIC_BATCH:
+        return await fetch(0)
+    offsets = list(range(0, len(fields), METRIC_BATCH))
+    if scheduler is None:
+        return [row for i in offsets for row in await fetch(i)]
+    batches = await scheduler.collect(offsets, fetch)
+    return [row for i in offsets for row in batches[i]]
 
 
 async def shares(

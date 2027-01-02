@@ -99,7 +99,7 @@ nav:
           - Work with a portfolio: guide/index.md
           - Compare financial statements: guide/financials.md
           - Match financial metrics to filings: guide/filings.md
-          - Convert to pandas or Polars: guide/frames.md
+          - Convert to pandas, Polars or Arrow: guide/frames.md
           - Dates and trading sessions: dates.md
       - Build applications:
           - Configure the client: guide/configuration.md

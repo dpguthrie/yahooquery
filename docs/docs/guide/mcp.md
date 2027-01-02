@@ -24,7 +24,7 @@ If your host accepts an `mcpServers` configuration and [uv](https://docs.astral.
   "mcpServers": {
     "yahooquery": {
       "command": "uvx",
-      "args": ["--from", "yahooquery[mcp]==3.12.1", "yahooquery-mcp"],
+      "args": ["--from", "yahooquery[mcp]==3.13.0", "yahooquery-mcp"],
       "env": {
         "YAHOOQUERY_MAX_REQUESTS_PER_SECOND": "2"
       }
@@ -38,7 +38,7 @@ If the host cannot find `uvx`, use its absolute path. The first launch may take 
 ## Launch with an existing Python environment
 
 ```sh
-python -m pip install 'yahooquery[mcp]==3.12.1'
+python -m pip install 'yahooquery[mcp]==3.13.0'
 python -m yahooquery.mcp
 ```
 

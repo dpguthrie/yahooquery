@@ -63,6 +63,7 @@ EXAMPLES = {
     "market_summary": 'market="EUROPE"',
     "resolve_isin": '"US0378331005"',
     "futures_chain": '"CL=F"',
+    "iter_history": '["AAPL", "MSFT"], batch_size=1, period="1mo"',
     "history": '["AAPL", "MSFT"], period="1mo", events=["dividends"]',
     "dividends": '"AAPL", start="2025-01-01"',
     "summary": '"AAPL", modules=["price", "assetProfile"]',
@@ -138,7 +139,7 @@ def argument_table(method, signature):
             options = "`True` or `False`."
         elif kind == "Date":
             options = "ISO string, date, datetime or integer Unix seconds. "
-            if method in {"history", "dividends"}:
+            if method in {"history", "iter_history", "dividends"}:
                 options += (
                     "Date-only bounds filter daily and longer bars by exchange date. "
                     "Intraday dates and naive datetimes use UTC."
@@ -185,37 +186,15 @@ def method_page(owner, name, description, data, subscriber):
             "**Subscriber access.** Supply an authorized session. "
             "The response shape has not been verified with an entitled account."
         )
-    if owner is Client:
+    if name == "iter_history":
+        yield "Use `async for` with `yq.AsyncClient.iter_history`."
+    elif owner is Client:
         yield f"Await `yq.AsyncClient.{name}` with the same arguments."
     yield f"```text\n{name}{sig}\n```"
     yield "## Arguments"
     yield argument_table(name, sig)
     yield "## Example"
-    args = EXAMPLES.get(name, "")
-    if not args and "symbols" in sig.parameters:
-        args = '"VTI"' if name.startswith("fund_") else '"AAPL"'
-    call = f"{name}({args})"
-    example = ast.parse(call, mode="eval").body
-    sig.bind(*example.args, **{kw.arg: kw.value for kw in example.keywords})
-    if owner is Client:
-        if name in {"report", "trade_idea"}:
-            source = "reports" if name == "report" else "trade_ideas"
-            yield f"Use a row from `{source}()` as `listing`."
-        yield "Pass an open [client](../guide/configuration.md) to either function."
-        extra = ", listing" if name in {"report", "trade_idea"} else ""
-        yield (
-            "```python\nimport yahooquery as yq\n\n"
-            f"def run(client: yq.Client{extra}):\n    return client.{call}\n\n"
-            f"async def run_async(client: yq.AsyncClient{extra}):\n"
-            f"    return await client.{call}\n```"
-        )
-    else:
-        fetch = 'client.history("AAPL", period="5d", interval="15m")'
-        yield "Conversion runs locally. With `yq.AsyncClient`, await the fetch first."
-        yield (
-            "```python\nimport yahooquery as yq\n\nwith yq.Client() as client:\n"
-            f"    bars = {fetch}\n\noutput = bars.{call}\n```"
-        )
+    yield from method_example(owner, name, sig)
     yield "## Return value"
     yield data.strip()
     if name in {"trade_ideas", "reports"}:
@@ -238,6 +217,43 @@ def method_page(owner, name, description, data, subscriber):
                 "Read `result.data` for the whole response. "
                 "Request failures raise [`yq.YahooError`](../errors.md)."
             )
+
+
+def method_example(owner, name, sig):
+    args = EXAMPLES.get(name, "")
+    if not args and "symbols" in sig.parameters:
+        args = '"VTI"' if name.startswith("fund_") else '"AAPL"'
+    call = f"{name}({args})"
+    example = ast.parse(call, mode="eval").body
+    sig.bind(*example.args, **{kw.arg: kw.value for kw in example.keywords})
+    if name == "iter_history":
+        yield (
+            "```python\nimport yahooquery as yq\n\n"
+            f"with yq.Client() as client:\n    for result in client.{call}:\n"
+            "        print(result.coverage)\n\n"
+            "async def run_async(client: yq.AsyncClient):\n"
+            f"    async for result in client.{call}:\n"
+            "        print(result.coverage)\n```"
+        )
+    elif owner is Client:
+        if name in {"report", "trade_idea"}:
+            source = "reports" if name == "report" else "trade_ideas"
+            yield f"Use a row from `{source}()` as `listing`."
+        yield "Pass an open [client](../guide/configuration.md) to either function."
+        extra = ", listing" if name in {"report", "trade_idea"} else ""
+        yield (
+            "```python\nimport yahooquery as yq\n\n"
+            f"def run(client: yq.Client{extra}):\n    return client.{call}\n\n"
+            f"async def run_async(client: yq.AsyncClient{extra}):\n"
+            f"    return await client.{call}\n```"
+        )
+    else:
+        fetch = 'client.history("AAPL", period="5d", interval="15m")'
+        yield "Conversion runs locally. With `yq.AsyncClient`, await the fetch first."
+        yield (
+            "```python\nimport yahooquery as yq\n\nwith yq.Client() as client:\n"
+            f"    bars = {fetch}\n\noutput = bars.{call}\n```"
+        )
 
 
 def public_methods(cls):
@@ -298,7 +314,8 @@ def on_files(files, config):
         f"# yahooquery {VERSION} API reference",
         "Start with `import yahooquery as yq`. "
         "Use [`yq.Client` or `yq.AsyncClient`](guide/configuration.md). "
-        "Both accept the same method arguments. Await async methods including close. "
+        "Both accept the same arguments. "
+        "Await async calls except `iter_history`, which uses `async for`. "
         "Methods on `yq.Result` are synchronous.",
         "## Clients",
         *(
@@ -312,6 +329,8 @@ def on_files(files, config):
         "Configure headers and proxies directly on any session you supply. "
         "See [configuration precedence](guide/configuration.md#environment-variables).",
         argument_table("Client", inspect.signature(Client)),
+        "See [request reuse](guide/configuration.md#reuse-requests) for "
+        "`yq.MemoryCache(ttl, max_entries=128)` and the supported methods.",
         "## Streaming",
         "Use [`yq.stream_quotes(symbols, *, retries=2)`](guide/streaming.md) "
         "as an async context manager with the optional `stream` extra.",
@@ -477,7 +496,8 @@ def on_nav(nav, config, files):
                 "screening, research, streaming, and a local MCP server.",
                 "",
                 "Use `yq.Client` for synchronous requests or await "
-                "`yq.AsyncClient` methods. Check `result.errors` before conversion. "
+                "`yq.AsyncClient` calls except `iter_history`, which uses `async for`. "
+                "Check `result.errors` before conversion. "
                 "Use the documentation matching your installed version.",
                 "",
             ]

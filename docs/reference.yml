@@ -8,6 +8,9 @@ arguments:
   headers: Extra HTTP header names and values for a client-owned session. Use strings.
   trust_env: Read package settings and allow a client-owned session to use environment proxies and certificate settings.
   event_hooks: Map request, response, retry, rate_limit or error to callback lists. See [HTTP events](guide/observability.md).
+  cache: Optional `yq.MemoryCache(ttl, max_entries=128)` policy in seconds. Zero shares only overlapping reads. See [request reuse](guide/configuration.md#reuse-requests).
+  batch_size: Positive integer counting distinct symbols per result. None yields one result for all symbols.
+  columns: Nonempty list or tuple of distinct output column names in the desired order. Omit for all columns.
   workers: Maximum simultaneous HTTP requests on this client. Use a positive integer.
   retries: Extra attempts after a transient failure. Zero disables retries. An authentication refresh has a separate budget.
   session: Supply a configured curl_cffi session or let the client own one. Close an injected session yourself.
@@ -90,6 +93,9 @@ groups:
         ```
 
         See [price history](../guide/history.md) and [trading sessions](../dates.md).
+    iter_history:
+      - Fetch price history in ordered batches as needed.
+      - Each iteration yields a `yq.HistoryResult` for up to `batch_size` symbols. Check errors in each batch. Inputs are normalized once. Stopping early skips subsequent requests. See [large portfolios](../guide/history.md#process-large-portfolios).
     dividends:
       - Retrieve cash dividends from daily history.
       - Each symbol maps to a list of date and dividends pairs in date order. Multiple payouts can share a date. A symbol with no payouts has an empty list.
@@ -202,6 +208,7 @@ groups:
     value_analyzer: [Request a detailed or summary valuation analysis., Yahoo’s value analysis payload per symbol.]
   Result methods:
     to_records: [Convert a completed result to Python rows., A list of dictionaries. No DataFrame library is required.]
+    to_arrow: [Build an Apache Arrow table locally., 'An Arrow table with scalar columns and UTC timestamps. Install `yahooquery[arrow]`. See [supported values](../guide/frames.md#apache-arrow).']
     to_pandas: [Build a pandas DataFrame locally., 'A pandas DataFrame with ordinary columns. Install `yahooquery[pandas]`.']
     to_polars: [Build a Polars DataFrame locally., 'A Polars DataFrame with ordinary columns. Install `yahooquery[polars]`.']
     diagnostics: [Check price bars locally., 'One row per finding, keyed by symbol, with bar fields, previousClose and issue. Codes are missing_close, inverted_range, open_outside_range, close_outside_range and scale_change. Preserves errors. See [diagnostics](../guide/history.md#check-price-quality).']

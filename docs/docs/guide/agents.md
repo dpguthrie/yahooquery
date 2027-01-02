@@ -9,14 +9,14 @@ guessing method names or argument values.
 | Resource | Use it for |
 | --- | --- |
 | [Versioned Markdown index](https://dpguthrie.github.io/yahooquery/llms.txt) | Choose the documentation for the installed package |
-| [3.12 index](https://dpguthrie.github.io/yahooquery/3.12/llms.txt) | Find a guide, workflow or API entry |
-| [Full 3.12 Markdown](https://dpguthrie.github.io/yahooquery/3.12/llms-full.txt) | Read the current guides and all reference methods together |
+| [3.13 index](https://dpguthrie.github.io/yahooquery/3.13/llms.txt) | Find a guide, workflow or API entry |
+| [Full 3.13 Markdown](https://dpguthrie.github.io/yahooquery/3.13/llms-full.txt) | Read the current guides and all reference methods together |
 | [API reference](../api.md) | Exact names, signatures, defaults, types and result shapes |
 | [MCP tool reference](mcp.md#choose-a-tool) | The default tools, argument schemas and output semantics |
 
 Every page in the versioned documentation navigation is available as Markdown by selecting **View Markdown** on the current site or using
 its equivalent `.md` URL (for example,
-[history.md](https://dpguthrie.github.io/yahooquery/3.12/guide/history.md)).
+[history.md](https://dpguthrie.github.io/yahooquery/3.13/guide/history.md)).
 Use the version that matches the installed package rather than mixing the old
 2.x classes with the current API.
 
@@ -74,3 +74,7 @@ why the agent called a tool, whether the tool returned complete data, and whethe
 the overall task was solved. Create repeatable tests for expected results,
 missing data, invalid requests and honest abstention, then replay them after
 changing tools or instructions.
+
+## Large Python jobs
+
+Use `client.iter_history(symbols, batch_size=50)` in a loop or `async for` with `AsyncClient`. Check each batch's coverage and errors before persisting it. Select `columns=["symbol", "timestamp", "close"]` on `to_pandas()`, `to_polars()` or `to_arrow()` when those fields suffice. Keep caching off unless the caller accepts [request reuse](configuration.md#reuse-requests). MCP clients continue to use [result pages](mcp.md#paging).

@@ -16,6 +16,14 @@ def test_matching_api():
     assert methods == {n for n in dir(AsyncClient) if not n.startswith("_")}
     for name in methods:
         method = getattr(AsyncClient, name)
+        if name == "iter_history":
+            assert inspect.isasyncgenfunction(method)
+            assert inspect.isgeneratorfunction(Client.iter_history)
+            assert (
+                inspect.signature(method).parameters
+                == inspect.signature(Client.iter_history).parameters
+            )
+            continue
         assert inspect.iscoroutinefunction(method)
         assert inspect.signature(method) == inspect.signature(getattr(Client, name))
 

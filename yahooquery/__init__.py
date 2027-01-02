@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from ._cache import MemoryCache
 from .async_client import AsyncClient
 from .catalog import (
     financial_metrics,
@@ -39,7 +40,7 @@ def stream_quotes(symbols: Names, *, retries: int = 2) -> QuoteStream:
     return QuoteStream(symbols, retries=retries)
 
 
-__version__ = "3.12.1"
+__version__ = "3.13.0"
 __all__ = [
     "ETF",
     "AsyncClient",
@@ -51,6 +52,7 @@ __all__ = [
     "EventHooks",
     "FinancialResult",
     "HistoryResult",
+    "MemoryCache",
     "MutualFund",
     "ResponseError",
     "Result",

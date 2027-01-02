@@ -5,6 +5,7 @@ from __future__ import annotations
 import time
 from collections import defaultdict
 from collections.abc import Iterable, Iterator
+from copy import deepcopy
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from math import ceil, isfinite
@@ -48,6 +49,14 @@ class Chart:
     bars: list[dict]
     metadata: list[dict]
     actions: list[dict]
+
+    def __deepcopy__(self, memo):
+        # Validated bars contain only immutable scalars. Metadata can be nested.
+        return Chart(
+            [row.copy() for row in self.bars],
+            deepcopy(self.metadata, memo),
+            deepcopy(self.actions, memo),
+        )
 
 
 class HistoryResult(Result[dict[str, list[dict]]]):
