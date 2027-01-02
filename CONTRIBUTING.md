@@ -37,14 +37,45 @@ python3 tools/check_wheel.py dist/check/*.whl --python 3.11 --extras mcp
 python3 tools/check_wheel.py dist/check/*.whl --python 3.11 --extras stream
 python3 tools/check_wheel.py dist/check/*.whl --python 3.11 --extras calendars
 python3 tools/check_wheel.py dist/check/*.whl --python 3.11 --extras polars
-python3 tools/check_wheel.py dist/check/*.whl --python 3.12 --extras calendars,pandas,polars,mcp,stream
+python3 tools/check_wheel.py dist/check/*.whl --python 3.11 --extras arrow
+python3 tools/check_wheel.py dist/check/*.whl --python 3.12 --extras calendars,pandas,polars,mcp,stream,arrow
 python3 tools/check_wheel.py dist/check/*.whl --python 3.13 --extras pandas
-python3 tools/check_wheel.py dist/check/*.whl --python 3.14 --extras calendars,pandas,polars,mcp,stream
+python3 tools/check_wheel.py dist/check/*.whl --python 3.14 --extras calendars,pandas,polars,mcp,stream,arrow
 python3 tools/check_wheel.py dist/check/*.whl --python 3.15
-python3 tools/check_wheel.py dist/check/*.whl --python 3.15 --extras calendars,pandas,polars,mcp,stream
+python3 tools/check_wheel.py dist/check/*.whl --python 3.15 --extras calendars,pandas,polars,mcp,stream,arrow
 ```
 
 Run `YAHOOQUERY_LIVE=1 uv run --all-extras pytest -W error` separately for public Yahoo checks. Run `uv run --all-extras python tools/benchmark_history.py` for the synthetic [history benchmark](docs/docs/benchmarks.md). The publish workflow runs on a published GitHub release with a tag matching the package version, optionally prefixed by `v`.
+
+## Reproduce the 3.13 benchmarks
+
+Run on Linux or macOS. Use one Python and dependency environment for both
+versions. The benchmark starts a new process per sample and reports the median
+of three samples. The first column confirms which version was imported.
+
+```bash
+set -eu
+uv sync --locked --all-extras --python 3.12
+baseline=$(mktemp -d)
+git archive v3.12.1 yahooquery | tar -x -C "$baseline"
+for source in "$baseline" "$PWD"; do
+  PYTHONPATH="$source" .venv/bin/python tools/benchmark_performance.py \
+    --sizes 10 100 1000 --modes quotes validate history pandas polars
+  PYTHONPATH="$source" .venv/bin/python tools/benchmark_performance.py \
+    --sizes 1 8 --modes balance
+done
+.venv/bin/python tools/benchmark_performance.py
+.venv/bin/python tools/benchmark_performance.py --sizes 1 8 --modes repeat cache overlap shared balance
+.venv/bin/python tools/benchmark_performance.py --sizes 100 --modes repeat cache
+```
+
+Compare request counts and output checks before timing. Look at first and
+total time together for incremental exports. Peak memory includes interpreter,
+imports and input data, even for conversion-only timings. Report both the
+benefit and the added cost against the same workload. See the
+[measurements](docs/docs/benchmarks.md) for the fixture and trade-offs.
+The Performance workflow posts results to the run summary weekly and on
+manual runs. Its separate live step makes two public history calls.
 
 ## Live history comparison
 

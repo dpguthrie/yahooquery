@@ -30,9 +30,9 @@ Keep the imports and function definition. Replace the final `asyncio.run(main())
 
 ## Control concurrency
 
-The default limit of four applies to simultaneous HTTP requests across the async client, including concurrent calls. A higher limit can increase exposure to Yahoo rate limits. Use [max_requests_per_second](configuration.md#pace-requests) to space out requests and [async hooks](observability.md#observe-async-requests) to track retries. History windows and financial chunks for a single symbol stay sequential. Cancelling a multi-symbol call cancels and drains the workers belonging to it. Per-symbol failures still appear in `result.errors`.
+The default limit of four applies to simultaneous HTTP requests across the async client, including concurrent calls. A higher limit can increase exposure to Yahoo rate limits. Use [max_requests_per_second](configuration.md#pace-requests) to space out requests and [async hooks](observability.md#observe-async-requests) to track retries. History windows for a single symbol stay sequential. A single-symbol statement can request multiple metric batches concurrently. With multiple symbols, the client schedules work across symbols. Quote and validation groups can also run concurrently. Cancelling a multi-symbol call cancels and drains the workers belonging to it. Per-symbol failures still appear in `result.errors`.
 
-Await the fetch before converting. For example, `df = (await client.history(symbols)).to_polars()` works inside the context. All conversions run synchronously on local data. Large conversions can occupy the event loop.
+For [incremental history](history.md#process-large-portfolios), use `async for batch in client.iter_history(symbols)`. For ordinary requests, await the fetch before converting. For example, `df = (await client.history(symbols)).to_polars()` works inside the context. All conversions run synchronously on local data. Large conversions can occupy the event loop.
 
 ## Reuse a client in FastAPI
 

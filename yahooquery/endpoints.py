@@ -6,6 +6,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import date, datetime
 
+from ._concurrency import Scheduler
 from ._sync_transport import Transport
 from .constants import SCREENERS
 from .data import (
@@ -162,12 +163,13 @@ def series(
     parse: Callable[[str, dict], dict],
     period: tuple[int, int],
     premium: bool,
+    scheduler: Scheduler | None = None,
 ) -> list[dict]:
     path = "/ws/fundamentals-timeseries/v1/finance/"
     if premium:
         path += "premium/"
-    rows: list[dict] = []
-    for i in range(0, len(fields), METRIC_BATCH):
+
+    def fetch(i: int) -> list[dict]:
         batch = fields[i : i + METRIC_BATCH]
         result = http.query(
             f"{path}timeseries/{path_symbol(symbol)}",
@@ -180,8 +182,15 @@ def series(
             merge=False,
             padTimeSeries=False,
         )
-        rows.extend(series_rows(symbol, records(result), batch, parse))
-    return rows
+        return series_rows(symbol, records(result), batch, parse)
+
+    if len(fields) <= METRIC_BATCH:
+        return fetch(0)
+    offsets = list(range(0, len(fields), METRIC_BATCH))
+    if scheduler is None:
+        return [row for i in offsets for row in fetch(i)]
+    batches = scheduler.collect(offsets, fetch)
+    return [row for i in offsets for row in batches[i]]
 
 
 def shares(http: Transport, symbol: str, period: tuple[int, int]) -> list[dict]:

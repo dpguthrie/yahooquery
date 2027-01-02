@@ -125,3 +125,58 @@ def test_keyed_coverage():
         == history.coverage
         == Coverage(("B", "A"), (), ("A",), ("B",))
     )
+
+
+@pytest.mark.parametrize("engine", ["pandas", "polars", "arrow"])
+def test_selected_columns(engine, session, client):
+    pytest.importorskip("pyarrow" if engine == "arrow" else engine)
+    session.request.return_value = envelope("chart", [chart([1, 2], close=[2.5, None])])
+    result = client.history("A")
+    convert = getattr(result, "to_" + engine)
+    selection = ["close", "symbol", "timestamp"]
+    frame = convert(columns=selection)
+    assert list(frame.column_names if engine == "arrow" else frame.columns) == selection
+    assert len(frame) == 2
+    for invalid in ("symbol", [], ["missing"], ["close", "close"], [1]):
+        with pytest.raises(ValueError):
+            convert(columns=invalid)
+    assert session.request.call_count == 1
+
+
+def test_arrow_scalar_types_empty_and_partial(session, client):
+    pa = pytest.importorskip("pyarrow")
+    session.request.return_value = envelope("chart", [])
+    empty = client.history("A").to_arrow()
+    assert not len(empty) and empty.schema.field("volume").type == pa.int64()
+    assert empty.schema.field("timestamp").type == pa.timestamp("us", tz="UTC")
+    rows = Result(
+        {"A": {"price": 2.0, "child": {"n": 2}}}, {"B": YahooError("bad")}, "symbol"
+    )
+    with pytest.raises(YahooError):
+        rows.to_arrow()
+    assert rows.to_arrow("child", allow_partial=True).to_pylist() == [
+        {"symbol": "A", "n": 2}
+    ]
+    for records in ([{"v": 2**53 + 1}, {"v": 1.25}], [{"v": {"n": 2}}], [{"v": 2**70}]):
+        with pytest.raises(ValueError, match="safely"):
+            Result(records).to_arrow()
+
+
+def test_arrow_import_is_optional(monkeypatch):
+    monkeypatch.setitem(sys.modules, "pyarrow", None)
+    with pytest.raises(ImportError, match=r"yahooquery\[arrow\]"):
+        Result([]).to_arrow()
+
+
+def test_wide_arrow_projection_matches_records(client, session):
+    pytest.importorskip("pyarrow")
+    from .test_financials import point, series
+
+    session.request.return_value = envelope(
+        "timeseries", [series("EQT07_12M", point(42))]
+    )
+    result = client.income_statement("A B", metrics="TotalRevenue")
+    names = ("TotalRevenue", "symbol", "asOfDate")
+    assert result.to_arrow(layout="wide", columns=names).to_pylist() == [
+        {k: row[k] for k in names} for row in result.to_records(layout="wide")
+    ]

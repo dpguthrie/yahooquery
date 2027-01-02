@@ -23,9 +23,7 @@ class AsyncScheduler:
     def close(self) -> None:
         """Async tasks are already drained by each call."""
 
-    async def collect(
-        self, keys: list[str], request: AsyncFetch[str, T]
-    ) -> dict[str, T]:
+    async def collect(self, keys: list[K], request: AsyncFetch[K, T]) -> dict[K, T]:
         workers = min(len(keys), self.workers)
         if workers == 1:
             return {name: await request(name) for name in keys}
@@ -71,7 +69,7 @@ class Scheduler:
         self._closed = True
         self._pool.shutdown(wait=True)
 
-    def collect(self, keys: list[str], request: Fetch[str, T]) -> dict[str, T]:
+    def collect(self, keys: list[K], request: Fetch[K, T]) -> dict[K, T]:
         if self._closed:
             raise SessionError("Client is closed")
         if self.workers == 1 or len(keys) == 1:

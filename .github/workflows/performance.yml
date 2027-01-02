@@ -1,0 +1,37 @@
+name: Performance
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "37 21 * * 0"
+
+permissions:
+  contents: read
+
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+          python-version: "3.12"
+      - run: uv sync --locked --all-extras
+      - name: Measure local performance
+        run: |
+          {
+            echo "## Offline measurements for $GITHUB_SHA"
+            echo '```'
+            uv run --no-sync python tools/benchmark_performance.py
+            uv run --no-sync python tools/benchmark_performance.py --sizes 1 8 --modes repeat cache overlap shared balance
+            uv run --no-sync python tools/benchmark_history.py
+            uv run --no-sync python tools/benchmark_mcp.py
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Time one public symbol separately
+        env:
+          YAHOOQUERY_LIVE: "1"
+        run: |
+          echo "## Live history for AAPL" >> "$GITHUB_STEP_SUMMARY"
+          uv run --no-sync python tools/benchmark_live.py async 1 >> "$GITHUB_STEP_SUMMARY"

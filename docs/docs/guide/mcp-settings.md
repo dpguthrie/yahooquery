@@ -62,7 +62,7 @@ Enable files when the server and agent share a filesystem and the agent can run 
   "mcpServers": {
     "yahooquery": {
       "command": "uvx",
-      "args": ["--from", "yahooquery[mcp]==3.12.1", "yahooquery-mcp"],
+      "args": ["--from", "yahooquery[mcp]==3.13.0", "yahooquery-mcp"],
       "env": {
         "YAHOOQUERY_MCP_LOCAL_RESULTS": "true"
       }

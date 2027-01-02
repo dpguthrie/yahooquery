@@ -4,7 +4,10 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Mapping, Sequence
+from asyncio import CancelledError
+from collections.abc import Callable, Generator, Mapping, Sequence
+from contextlib import closing
+from copy import deepcopy
 from datetime import date, datetime
 from functools import partial
 from typing import Literal, TypeVar, get_args, overload
@@ -12,6 +15,7 @@ from typing import Literal, TypeVar, get_args, overload
 from curl_cffi import requests
 
 from . import endpoints
+from ._cache import Cache, MemoryCache, wait_for_read
 from ._concurrency import Fetch, Scheduler
 from ._settings import Settings, env_default, parse_timeout, resolve, session_options
 from ._sync_transport import Transport
@@ -74,7 +78,9 @@ from .transport import (
     single,
 )
 
+K = TypeVar("K")
 T = TypeVar("T")
+_CANCELLED = object()
 # Bound URI size and the number of symbols affected by one failed request.
 BATCH_SIZE = 100
 
@@ -117,6 +123,7 @@ class Client:
         headers: Mapping[str, str] | None = None,
         trust_env: bool = True,
         event_hooks: EventHooks | None = None,
+        cache: MemoryCache | None = None,
         session: requests.Session | None = None,
     ) -> None:
         if not isinstance(trust_env, bool):
@@ -130,6 +137,7 @@ class Client:
             max_requests_per_second=resolve(max_requests_per_second, trust_env),
         )
         options = session_options(session is not None, trust_env, proxy, headers)
+        self._cache = Cache(cache) if cache is not None else None
         self._http = Transport(settings, session, options, event_hooks)
         self._scheduler = Scheduler(settings.workers)
 
@@ -140,8 +148,45 @@ class Client:
         self.close()
 
     def close(self) -> None:
+        if self._cache is not None:
+            self._cache.close()
         self._scheduler.close()
         self._http.close()
+
+    def _cached(
+        self,
+        key: tuple,
+        fetch: Fetch[K, T],
+        item: K,
+        *,
+        complete: Callable[[T], bool] = bool,
+    ) -> T:
+        cache = self._cache
+        if cache is None:
+            return fetch(item)
+        while True:
+            future, owner = cache.reserve(key)
+            if owner:
+                break
+            snapshot = wait_for_read(future)
+            if snapshot is not _CANCELLED:
+                return deepcopy(snapshot)
+        store = False
+        try:
+            value = fetch(item)
+            snapshot = deepcopy(value)
+            store = complete(value)
+            future.set_result(snapshot)
+            return value
+        except CancelledError:
+            # Other callers can take ownership after the original caller leaves.
+            future.set_result(_CANCELLED)
+            raise
+        except BaseException as exc:
+            future.set_exception(exc)
+            raise
+        finally:
+            cache.finish(key, store)
 
     def _collect(
         self,
@@ -151,11 +196,17 @@ class Client:
         key: str = "symbol",
         schema: dict[str, type] | None = None,
         normalize: Callable[[Names], list[str]] = symbol_names,
+        cache_key: tuple | None = None,
+        complete: Callable[[T], bool] = bool,
     ) -> Result[dict[str, T]]:
         keys = normalize(symbols)
 
         def request(item: str) -> T | YahooError:
             try:
+                if cache_key is not None and self._cache is not None:
+                    return self._cached(
+                        (*cache_key, item), fetch, item, complete=complete
+                    )
                 return fetch(item)
             except SessionError:
                 raise
@@ -169,23 +220,37 @@ class Client:
         self,
         symbols: Names,
         fetch: Fetch[list[str], Batch],
+        operation: str,
         *,
         schema: dict[str, type] | None = None,
     ) -> Result[dict[str, dict]]:
         keys = symbol_names(symbols)
-        results: dict[str, dict | YahooError] = {}
-        for i in range(0, len(keys), BATCH_SIZE):
-            group = keys[i : i + BATCH_SIZE]
+        starts = list(range(0, len(keys), BATCH_SIZE))
+
+        def request(start: int) -> Batch | YahooError:
             try:
-                found = fetch(group)
+                group = keys[start : start + BATCH_SIZE]
+                return self._cached(
+                    (operation, tuple(group)),
+                    fetch,
+                    group,
+                    complete=lambda batch: all(
+                        isinstance(batch.get(k), dict) for k in group
+                    ),
+                )
             except SessionError:
                 raise
             except YahooError as exc:
-                results.update(dict.fromkeys(group, exc))
-            else:
-                for symbol in group:
-                    if symbol in found:
-                        results[symbol] = found[symbol]
+                return exc
+
+        groups = self._scheduler.collect(starts, request)
+        results: dict[str, dict | YahooError] = {}
+        for start, found in groups.items():
+            for symbol in keys[start : start + BATCH_SIZE]:
+                if isinstance(found, YahooError):
+                    results[symbol] = found
+                elif symbol in found:
+                    results[symbol] = found[symbol]
         return keyed_result(keys, results, "symbol", schema)
 
     def quotes(self, symbols: Names) -> Result[dict[str, dict]]:
@@ -194,6 +259,7 @@ class Client:
         return self._batch(
             symbols,
             partial(endpoints.quotes, self._http),
+            "quotes",
             schema=QUOTE_SCHEMA,
         )
 
@@ -203,6 +269,7 @@ class Client:
         return self._batch(
             symbols,
             partial(endpoints.validate, self._http),
+            "validate",
             schema={"valid": bool},
         )
 
@@ -221,6 +288,8 @@ class Client:
         return self._collect(
             symbols,
             lambda symbol: endpoints.summary(self._http, symbol, selected, formatted),
+            cache_key=("summary", tuple(selected), formatted),
+            complete=lambda row: all(k in row for k in selected),
         )
 
     def _module(
@@ -240,7 +309,9 @@ class Client:
                 raise ResponseError(f"Missing {module}.{section}")
             return value.get(section) if section else value
 
-        return self._collect(symbols, fetch)
+        return self._collect(
+            symbols, fetch, cache_key=("module", module, section, require_section)
+        )
 
     def price(self, symbols: Names) -> Result[dict]:
         return self._module(symbols, "price")
@@ -382,6 +453,39 @@ class Client:
         Select dividends, splits or capitalGains. Pass events=None for prices only.
         Call with_trade_dates() on the result for intraday session labels.
         """
+        with closing(
+            self.iter_history(
+                symbols,
+                batch_size=None,
+                period=period,
+                interval=interval,
+                start=start,
+                end=end,
+                prepost=prepost,
+                adjust=adjust,
+                events=events,
+            )
+        ) as batches:
+            return next(batches)
+
+    def iter_history(  # noqa: PLR0913
+        self,
+        symbols: Names,
+        *,
+        batch_size: int | None = 50,
+        period: Period = "ytd",
+        interval: Interval = "1d",
+        start: Date | None = None,
+        end: Date | None = None,
+        prepost: bool = False,
+        adjust: bool = False,
+        events: Events = ALL_EVENTS,
+    ) -> Generator[HistoryResult, None]:
+        """Yield ordered history batches. Fetch the next only on demand."""
+        if batch_size is not None and (type(batch_size) is not int or batch_size < 1):
+            raise ValueError("batch_size must be a positive integer or None")
+        keys = symbol_names(symbols)
+        size = batch_size or len(keys)
         selected = select_events(events)
         ranges = list(windows(period, interval, start, end))
         limits = chart_limits(ranges, interval, start, end)
@@ -397,8 +501,24 @@ class Client:
                 del schema[name]
         if adjust:
             del schema["adjclose"]
-        result = self._collect(symbols, fetch)
-        return HistoryResult._from_charts(result, interval, schema)
+        cache_key = (
+            "history",
+            period if start is None and end is None else None,
+            interval,
+            (limits[0], None) if limits and end is None else limits,
+            prepost,
+            adjust,
+            selected,
+        )
+        for i in range(0, len(keys), size):
+            result = self._collect(
+                keys[i : i + size],
+                fetch,
+                cache_key=cache_key,
+                complete=lambda chart: bool(chart.bars),
+            )
+            yield HistoryResult._from_charts(result, interval, schema)
+            del result
 
     def dividends(
         self, symbols: Names, *, start: Date, end: Date | None = None
@@ -461,6 +581,7 @@ class Client:
             symbols,
             partial(endpoints.financial_template, self._http),
             schema={"template": str, "description": str},
+            cache_key=("templates",),
         )
 
     def financials(
@@ -483,10 +604,27 @@ class Client:
 
         period = bounds(start, end)
         codes = list(fields)
+        keys = symbol_names(symbols)
+        # Schedule across symbols or across metric batches, never both.
+        scheduler = (
+            self._scheduler
+            if len(keys) == 1 and len(codes) > endpoints.METRIC_BATCH
+            else None
+        )
         result = self._collect(
-            symbols,
+            keys,
             lambda symbol: endpoints.series(
-                self._http, symbol, codes, parse, period, premium
+                self._http, symbol, codes, parse, period, premium, scheduler
+            ),
+            cache_key=None
+            if premium or self._cache is None
+            else (
+                "financials",
+                # Pool workers must never wait for reads queued on their own pool.
+                scheduler is not None,
+                tuple(fields.items()),
+                period[0],
+                period[1] if end is not None else None,
             ),
         )
         return FinancialResult(result, fields, unsupported)

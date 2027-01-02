@@ -7,6 +7,10 @@ from pathlib import Path
 from unasync import Rule, unasync_files
 
 REPLACEMENTS = {
+    "async_wait_for_read": "wait_for_read",
+    "aclosing": "closing",
+    "AsyncGenerator": "Generator",
+    "anext": "next",
     "AsyncClient": "Client",
     "AsyncSession": "Session",
     "AsyncTransport": "Transport",

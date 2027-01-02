@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Mapping, Sequence
+from asyncio import CancelledError
+from collections.abc import AsyncGenerator, Callable, Mapping, Sequence
+from contextlib import aclosing
+from copy import deepcopy
 from datetime import date, datetime
 from functools import partial
 from typing import Literal, TypeVar, get_args, overload
@@ -11,6 +14,7 @@ from typing import Literal, TypeVar, get_args, overload
 from curl_cffi import requests
 
 from . import async_endpoints
+from ._cache import Cache, MemoryCache, async_wait_for_read
 from ._concurrency import AsyncFetch, AsyncScheduler
 from ._settings import Settings, env_default, parse_timeout, resolve, session_options
 from .async_transport import AsyncTransport
@@ -73,7 +77,9 @@ from .transport import (
     single,
 )
 
+K = TypeVar("K")
 T = TypeVar("T")
+_CANCELLED = object()
 # Bound URI size and the number of symbols affected by one failed request.
 BATCH_SIZE = 100
 
@@ -116,6 +122,7 @@ class AsyncClient:
         headers: Mapping[str, str] | None = None,
         trust_env: bool = True,
         event_hooks: AsyncEventHooks | None = None,
+        cache: MemoryCache | None = None,
         session: requests.AsyncSession | None = None,
     ) -> None:
         if not isinstance(trust_env, bool):
@@ -129,6 +136,7 @@ class AsyncClient:
             max_requests_per_second=resolve(max_requests_per_second, trust_env),
         )
         options = session_options(session is not None, trust_env, proxy, headers)
+        self._cache = Cache(cache) if cache is not None else None
         self._http = AsyncTransport(settings, session, options, event_hooks)
         self._scheduler = AsyncScheduler(settings.workers)
 
@@ -139,8 +147,45 @@ class AsyncClient:
         await self.close()
 
     async def close(self) -> None:
+        if self._cache is not None:
+            self._cache.close()
         self._scheduler.close()
         await self._http.close()
+
+    async def _cached(
+        self,
+        key: tuple,
+        fetch: AsyncFetch[K, T],
+        item: K,
+        *,
+        complete: Callable[[T], bool] = bool,
+    ) -> T:
+        cache = self._cache
+        if cache is None:
+            return await fetch(item)
+        while True:
+            future, owner = cache.reserve(key)
+            if owner:
+                break
+            snapshot = await async_wait_for_read(future)
+            if snapshot is not _CANCELLED:
+                return deepcopy(snapshot)
+        store = False
+        try:
+            value = await fetch(item)
+            snapshot = deepcopy(value)
+            store = complete(value)
+            future.set_result(snapshot)
+            return value
+        except CancelledError:
+            # Other callers can take ownership after the original caller leaves.
+            future.set_result(_CANCELLED)
+            raise
+        except BaseException as exc:
+            future.set_exception(exc)
+            raise
+        finally:
+            cache.finish(key, store)
 
     async def _collect(
         self,
@@ -150,11 +195,17 @@ class AsyncClient:
         key: str = "symbol",
         schema: dict[str, type] | None = None,
         normalize: Callable[[Names], list[str]] = symbol_names,
+        cache_key: tuple | None = None,
+        complete: Callable[[T], bool] = bool,
     ) -> Result[dict[str, T]]:
         keys = normalize(symbols)
 
         async def request(item: str) -> T | YahooError:
             try:
+                if cache_key is not None and self._cache is not None:
+                    return await self._cached(
+                        (*cache_key, item), fetch, item, complete=complete
+                    )
                 return await fetch(item)
             except SessionError:
                 raise
@@ -168,23 +219,37 @@ class AsyncClient:
         self,
         symbols: Names,
         fetch: AsyncFetch[list[str], Batch],
+        operation: str,
         *,
         schema: dict[str, type] | None = None,
     ) -> Result[dict[str, dict]]:
         keys = symbol_names(symbols)
-        results: dict[str, dict | YahooError] = {}
-        for i in range(0, len(keys), BATCH_SIZE):
-            group = keys[i : i + BATCH_SIZE]
+        starts = list(range(0, len(keys), BATCH_SIZE))
+
+        async def request(start: int) -> Batch | YahooError:
             try:
-                found = await fetch(group)
+                group = keys[start : start + BATCH_SIZE]
+                return await self._cached(
+                    (operation, tuple(group)),
+                    fetch,
+                    group,
+                    complete=lambda batch: all(
+                        isinstance(batch.get(k), dict) for k in group
+                    ),
+                )
             except SessionError:
                 raise
             except YahooError as exc:
-                results.update(dict.fromkeys(group, exc))
-            else:
-                for symbol in group:
-                    if symbol in found:
-                        results[symbol] = found[symbol]
+                return exc
+
+        groups = await self._scheduler.collect(starts, request)
+        results: dict[str, dict | YahooError] = {}
+        for start, found in groups.items():
+            for symbol in keys[start : start + BATCH_SIZE]:
+                if isinstance(found, YahooError):
+                    results[symbol] = found
+                elif symbol in found:
+                    results[symbol] = found[symbol]
         return keyed_result(keys, results, "symbol", schema)
 
     async def quotes(self, symbols: Names) -> Result[dict[str, dict]]:
@@ -193,6 +258,7 @@ class AsyncClient:
         return await self._batch(
             symbols,
             partial(async_endpoints.quotes, self._http),
+            "quotes",
             schema=QUOTE_SCHEMA,
         )
 
@@ -202,6 +268,7 @@ class AsyncClient:
         return await self._batch(
             symbols,
             partial(async_endpoints.validate, self._http),
+            "validate",
             schema={"valid": bool},
         )
 
@@ -222,6 +289,8 @@ class AsyncClient:
             lambda symbol: async_endpoints.summary(
                 self._http, symbol, selected, formatted
             ),
+            cache_key=("summary", tuple(selected), formatted),
+            complete=lambda row: all(k in row for k in selected),
         )
 
     async def _module(
@@ -241,7 +310,9 @@ class AsyncClient:
                 raise ResponseError(f"Missing {module}.{section}")
             return value.get(section) if section else value
 
-        return await self._collect(symbols, fetch)
+        return await self._collect(
+            symbols, fetch, cache_key=("module", module, section, require_section)
+        )
 
     async def price(self, symbols: Names) -> Result[dict]:
         return await self._module(symbols, "price")
@@ -383,6 +454,39 @@ class AsyncClient:
         Select dividends, splits or capitalGains. Pass events=None for prices only.
         Call with_trade_dates() on the result for intraday session labels.
         """
+        async with aclosing(
+            self.iter_history(
+                symbols,
+                batch_size=None,
+                period=period,
+                interval=interval,
+                start=start,
+                end=end,
+                prepost=prepost,
+                adjust=adjust,
+                events=events,
+            )
+        ) as batches:
+            return await anext(batches)
+
+    async def iter_history(  # noqa: PLR0913
+        self,
+        symbols: Names,
+        *,
+        batch_size: int | None = 50,
+        period: Period = "ytd",
+        interval: Interval = "1d",
+        start: Date | None = None,
+        end: Date | None = None,
+        prepost: bool = False,
+        adjust: bool = False,
+        events: Events = ALL_EVENTS,
+    ) -> AsyncGenerator[HistoryResult, None]:
+        """Yield ordered history batches. Fetch the next only on demand."""
+        if batch_size is not None and (type(batch_size) is not int or batch_size < 1):
+            raise ValueError("batch_size must be a positive integer or None")
+        keys = symbol_names(symbols)
+        size = batch_size or len(keys)
         selected = select_events(events)
         ranges = list(windows(period, interval, start, end))
         limits = chart_limits(ranges, interval, start, end)
@@ -398,8 +502,24 @@ class AsyncClient:
                 del schema[name]
         if adjust:
             del schema["adjclose"]
-        result = await self._collect(symbols, fetch)
-        return HistoryResult._from_charts(result, interval, schema)
+        cache_key = (
+            "history",
+            period if start is None and end is None else None,
+            interval,
+            (limits[0], None) if limits and end is None else limits,
+            prepost,
+            adjust,
+            selected,
+        )
+        for i in range(0, len(keys), size):
+            result = await self._collect(
+                keys[i : i + size],
+                fetch,
+                cache_key=cache_key,
+                complete=lambda chart: bool(chart.bars),
+            )
+            yield HistoryResult._from_charts(result, interval, schema)
+            del result
 
     async def dividends(
         self, symbols: Names, *, start: Date, end: Date | None = None
@@ -464,6 +584,7 @@ class AsyncClient:
             symbols,
             partial(async_endpoints.financial_template, self._http),
             schema={"template": str, "description": str},
+            cache_key=("templates",),
         )
 
     async def financials(
@@ -486,10 +607,27 @@ class AsyncClient:
 
         period = bounds(start, end)
         codes = list(fields)
+        keys = symbol_names(symbols)
+        # Schedule across symbols or across metric batches, never both.
+        scheduler = (
+            self._scheduler
+            if len(keys) == 1 and len(codes) > async_endpoints.METRIC_BATCH
+            else None
+        )
         result = await self._collect(
-            symbols,
+            keys,
             lambda symbol: async_endpoints.series(
-                self._http, symbol, codes, parse, period, premium
+                self._http, symbol, codes, parse, period, premium, scheduler
+            ),
+            cache_key=None
+            if premium or self._cache is None
+            else (
+                "financials",
+                # Pool workers must never wait for reads queued on their own pool.
+                scheduler is not None,
+                tuple(fields.items()),
+                period[0],
+                period[1] if end is not None else None,
             ),
         )
         return FinancialResult(result, fields, unsupported)

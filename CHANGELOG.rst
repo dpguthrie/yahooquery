@@ -1,6 +1,14 @@
 Change Log
 ==========
 
+3.13.0
+------
+
+- Process history incrementally with iter_history on both clients.
+- Run independent quote, validation and single-symbol financial batches concurrently within the worker limit.
+- Opt into in-flight request sharing and time-limited, client-local reuse with MemoryCache.
+- Select columns during pandas and Polars conversion or use to_arrow with the optional arrow extra.
+
 3.12.1
 ------
 

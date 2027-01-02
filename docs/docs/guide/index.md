@@ -24,7 +24,7 @@ Use `client.validate(symbols)` when you need to distinguish an invalid symbol fr
 
 ## Limit simultaneous requests
 
-`quotes()` and `validate()` can send multiple symbols in a single request. History fetches each symbol separately. With five workers, all five history requests can start together. The default is four, so a fifth request waits for any worker to finish. Set `workers=1` to run sequentially. More concurrency can trigger Yahoo rate limits.
+`quotes()` and `validate()` can send multiple symbols in a single request. Groups of up to 100 quotes or validations can run concurrently. History fetches each symbol separately. Use [incremental history](history.md#process-large-portfolios) to process a large portfolio in smaller groups. With five workers, all five history requests can start together. The default is four, so a fifth request waits for any worker to finish. Set `workers=1` to run sequentially. More concurrency can trigger Yahoo rate limits.
 
 The synchronous client reuses worker threads across calls and blocks the caller until results are ready. For asyncio applications, [use `yq.AsyncClient`](async.md).
 

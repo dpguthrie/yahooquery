@@ -108,3 +108,36 @@ Each row includes the original bar, `previousClose` and an `issue` code. Symbols
 Yahoo can report zero volume on the first intraday bar of a request even when an overlapping request reports trades. If volume matters, compare the same timestamp in a window that starts earlier. The client preserves zero and missing values separately.
 
 These checks describe returned bars only. They cannot identify absent trading sessions. A missing, zero or negative close interrupts scale comparisons. A large move may reflect a split, a unit change or real trading. Check `bars.actions()`, the currency and the exchange before deciding how to handle a flagged price. With `adjust=True`, checks use the adjusted prices you requested.
+
+## Process large portfolios
+
+Use `iter_history()` when you can process or persist one group of symbols at a time. Each batch is a normal `HistoryResult`. Start with the default of 50 symbols and reduce it for long or intraday histories. Set `batch_size=None` for one batch.
+
+```python
+import yahooquery as yq
+
+symbols = ["AAPL", "MSFT", "GOOG", "NVDA", "AMZN"]
+with yq.Client() as client:
+    for batch in client.iter_history(symbols, batch_size=2, period="1y"):
+        if batch.errors:
+            print(batch.errors)
+        for row in batch.to_records(allow_partial=True)[:2]:
+            print(row["symbol"], row["date"], row["close"])
+```
+
+With `AsyncClient`, use `async for` directly. This example needs the Polars extra.
+
+```python
+import yahooquery as yq
+
+async def export_history(symbols, save):
+    async with yq.AsyncClient() as client:
+        async for batch in client.iter_history(symbols, batch_size=50, period="1y"):
+            frame = batch.to_polars(columns=["symbol", "date", "close"])
+            await save(frame)
+```
+
+- Start iterating while the client is open. The first iteration validates and normalizes the entire symbol input once, including duplicate removal, and plans the date windows. Yahoo evaluates relative ranges when each request arrives. Use explicit dates for a fixed cutoff.
+- Each batch finishes before it is yielded. Symbols keep first-seen order. `workers` limits concurrency within the batch. The next batch starts on demand. Stopping early avoids the remaining requests.
+- Inspect `batch.errors` and `batch.coverage` per group. A later session failure can interrupt the export after earlier writes. For resumable jobs, keep a checkpoint and make writes idempotent using symbol and timestamp.
+- Memory savings require releasing earlier batches. Saving every result in a list or enabling a large history cache retains data. A single symbol's history is still fetched in full. See [measurements](../benchmarks.md).

@@ -16,7 +16,7 @@ The clients read these variables once at construction. Explicit arguments win, e
 | `max_requests_per_second` | `YAHOOQUERY_MAX_REQUESTS_PER_SECOND` | `None` | `2.5` |
 | `proxy` | `YAHOOQUERY_PROXY` | Automatic | `http://proxy.example:8080` |
 
-Set `headers`, `trust_env`, `event_hooks` and `session` in Python. Country names ignore case and select Yahoo language and region. They do not convert prices, currencies or exchange time zones.
+Set `headers`, `trust_env`, `event_hooks`, `cache` and `session` in Python. Country names ignore case and select Yahoo language and region. They do not convert prices, currencies or exchange time zones.
 
 ```sh
 export YAHOOQUERY_TIMEOUT=15
@@ -152,3 +152,36 @@ With a supplied async session, its connection limit may reduce effective concurr
 By default the client creates a Chrome-profile session. It obtains a Yahoo crumb when an endpoint needs one. For a supplied session, the client skips the initial Yahoo home page visit. Prepare any required cookies, consent or subscriber authorization before passing the session in. The client accepts no username, password or browser-login arguments.
 
 An authorization failure may trigger one refresh, even with `retries=0`. See [errors and retries](../errors.md) for rate limits and per-symbol failures. [Subscriber methods](discovery.md#subscriber-access) require the appropriate account permissions.
+
+## Reuse requests
+
+By default, separate calls fetch fresh data. Supply `cache=yq.MemoryCache(ttl, max_entries=128)` to either client to share identical in-flight reads. A positive `ttl` also reuses successful snapshots for that many seconds after completion.
+
+```python
+import yahooquery as yq
+
+with yq.Client(cache=yq.MemoryCache(ttl=30, max_entries=64)) as client:
+    first = client.history(["AAPL", "MSFT"], period="1mo")
+    second = client.history(["MSFT", "NVDA"], period="1mo")
+```
+
+If the first request succeeded and its MSFT result is still available, the second call fetches only NVDA. Each caller receives independent data. Change the interval, requested events or adjustment and the client fetches a separate result.
+
+| Option | Behavior |
+| --- | --- |
+| `cache=None` | Default. Separate calls are independent. |
+| `yq.MemoryCache(ttl=0)` | Share matching work only while it is running. A later call fetches again. |
+| `yq.MemoryCache(ttl=30)` | Also reuse a matching completed read for up to 30 seconds. TTL accepts finite nonnegative seconds. Hits do not extend expiry. |
+| `max_entries` | Positive integer. At capacity the least recently used entry is evicted. Expired entries are removed on access or eviction. Closing the client clears its cache. |
+
+### Which calls share data?
+
+- `history`, `iter_history` and the history behind `dividends` share per-symbol charts with matching options. Relative periods can reuse an older snapshot until expiry.
+- `financials` and statement shortcuts share public observations for the same symbol, metric selection, frequency and bounds. When a statement exceeds 500 series, single-symbol and multi-symbol calls use separate entries so a worker never waits for its own pool. `financial_templates` has its own entries. Subscriber financial requests bypass reuse.
+- `summary` uses the ordered module selection and formatting option. Single-module shortcuts such as `price` use separate keys. Use a single `summary` request when you need several modules.
+- `quotes` and `validate` share exact ordered groups of up to 100 symbols. Reordering a group or requesting a subset can cause another request.
+- Other methods, including custom screening, use their usual requests. Errors and empty charts are never retained. A nonempty response can still contain missing values. Callers sharing a failing read can see the same failure. Cancelling a waiting task leaves the owner running. If the owner is cancelled, another waiter can retry the read.
+
+Reuse is local to one open client. No data is written to disk. Reusing the policy object across clients shares no entries. Use separate clients for different identities or freshness requirements and recreate the client if the signed-in session changes. HTTP hooks count real attempts, so a cache hit emits no HTTP event.
+
+Cache capacity counts entries, not bytes. A large intraday chart can be expensive to keep and copy. Leave caching off for one-pass exports. For current quotes, use zero TTL or the default if freshness matters. Sets of symbols can contain observations fetched at different times. See the [request and memory measurements](../benchmarks.md).
