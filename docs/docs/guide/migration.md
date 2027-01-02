@@ -1,6 +1,6 @@
 # Migrating from 2.x
 
-In a fresh environment, run `python -m pip install 'yahooquery[pandas]==3.12.0'` for the example below. Keep your 2.x environment until you have compared the results you rely on.
+In a fresh environment, run `python -m pip install 'yahooquery[pandas]==3.12.1'` for the example below. Keep your 2.x environment until you have compared the results you rely on.
 
 Version 3 replaces the stateful Ticker, Screener and Research classes with a reusable `yq.Client`. Pass symbols directly to each method. Fetching is explicit. No data property makes a network request.
 

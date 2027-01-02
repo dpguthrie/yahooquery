@@ -39,7 +39,7 @@ def stream_quotes(symbols: Names, *, retries: int = 2) -> QuoteStream:
     return QuoteStream(symbols, retries=retries)
 
 
-__version__ = "3.12.0"
+__version__ = "3.12.1"
 __all__ = [
     "ETF",
     "AsyncClient",

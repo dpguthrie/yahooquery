@@ -1,6 +1,13 @@
 Change Log
 ==========
 
+3.12.1
+------
+
+- Retry empty short futures windows once for daily and intraday history in both clients and MCP. Keep bars and actions inside the original bounds.
+- Align the start of rolling 30-day minute requests to the first minute within Yahoo's retention window.
+- Report a response error when Yahoo returns price values without timestamps.
+
 3.12.0
 ------
 

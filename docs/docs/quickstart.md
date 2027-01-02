@@ -9,11 +9,11 @@ Use Python 3.11 or later. In an existing uv project, run `uv add yahooquery`. Al
 ```sh
 python -m venv .venv
 source .venv/bin/activate
-python -m pip install "yahooquery==3.12.0"
+python -m pip install "yahooquery==3.12.1"
 python -c "import yahooquery as yq; print(yq.__version__)"
 ```
 
-On Windows PowerShell, activate the environment with `.venv\Scripts\Activate.ps1`. Check that the printed version is `3.12.0`. No DataFrame library or Yahoo account is required for this example.
+On Windows PowerShell, activate the environment with `.venv\Scripts\Activate.ps1`. Check that the printed version is `3.12.1`. No DataFrame library or Yahoo account is required for this example.
 
 ## Compare two closing prices
 
